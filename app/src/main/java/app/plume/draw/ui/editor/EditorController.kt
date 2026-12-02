@@ -1,0 +1,880 @@
+package app.plume.draw.ui.editor
+
+import android.graphics.Bitmap
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.Rect
+import android.graphics.Shader
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.plume.draw.engine.Brush
+import app.plume.draw.engine.BrushLibrary
+import app.plume.draw.engine.Compositor
+import app.plume.draw.engine.Document
+import app.plume.draw.engine.FloatingTransform
+import app.plume.draw.engine.FloodFill
+import app.plume.draw.engine.GroupEntry
+import app.plume.draw.engine.History
+import app.plume.draw.engine.HistoryContext
+import app.plume.draw.engine.HistoryEntry
+import app.plume.draw.engine.InputPoint
+import app.plume.draw.engine.Layer
+import app.plume.draw.engine.LayerAddEntry
+import app.plume.draw.engine.LayerMoveEntry
+import app.plume.draw.engine.LayerProps
+import app.plume.draw.engine.LayerPropsEntry
+import app.plume.draw.engine.LayerRemoveEntry
+import app.plume.draw.engine.PixelEntry
+import app.plume.draw.engine.RulerMode
+import app.plume.draw.engine.Selection
+import app.plume.draw.engine.SelectionEntry
+import app.plume.draw.engine.SelectionMode
+import app.plume.draw.engine.StrokeRenderer
+import app.plume.draw.engine.SymmetryMode
+import app.plume.draw.engine.cropOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Tool(val label: String) {
+    BRUSH("Brush"), ERASER("Eraser"), FILL("Fill"), GRADIENT("Gradient"),
+    EYEDROPPER("Eyedropper"), LASSO("Lasso select"), WAND("Magic wand"), TRANSFORM("Transform"),
+}
+
+enum class Panel { NONE, LAYERS, BRUSHES, COLOR, ASSIST, MENU }
+
+enum class GradientMode(val label: String) {
+    TO_TRANSPARENT("Color to transparent"), TWO_COLORS("Primary to secondary")
+}
+
+private enum class StrokeKind { BRUSH, ERASER, GRADIENT }
+private enum class TransformDrag { MOVE, SCALE, ROTATE }
+
+/**
+ * The editor's brain: owns the document, tools, history and rendering.
+ * Fields read by the UI are Compose state so panels update automatically.
+ * All methods run on the main thread unless noted.
+ */
+class EditorController(
+    val doc: Document,
+    val projectId: String,
+    initialName: String,
+    private val scope: CoroutineScope,
+) : HistoryContext {
+
+    // ---------- UI state ----------
+    var name by mutableStateOf(initialName)
+    var tool by mutableStateOf(Tool.BRUSH)
+        private set
+    private var previousTool = Tool.BRUSH
+    var panel by mutableStateOf(Panel.NONE)
+    var focusMode by mutableStateOf(false)
+    var message by mutableStateOf<String?>(null)
+    var busy by mutableStateOf(false)
+        private set
+
+    val brushes = mutableStateListOf<Brush>().apply { addAll(BrushLibrary.defaults) }
+    var brush by mutableStateOf(BrushLibrary.defaults.first())
+        private set
+    var eraser by mutableStateOf(BrushLibrary.defaults.first { it.id == "soft-round" })
+        private set
+    var brushSize by mutableFloatStateOf(brush.size)
+    var brushOpacity by mutableFloatStateOf(brush.opacity)
+    var eraserSize by mutableFloatStateOf(30f)
+    var eraserOpacity by mutableFloatStateOf(1f)
+
+    var primaryColor by mutableIntStateOf(0xFF2C2F36.toInt())
+    var secondaryColor by mutableIntStateOf(Color.WHITE)
+    val recentColors = mutableStateListOf<Int>()
+
+    var fillTolerance by mutableIntStateOf(32)
+    var fillSampleAll by mutableStateOf(false)
+    var fillExpand by mutableIntStateOf(1)
+    var wandTolerance by mutableIntStateOf(32)
+    var wandSampleAll by mutableStateOf(false)
+    var selectionMode by mutableStateOf(SelectionMode.REPLACE)
+    var gradientMode by mutableStateOf(GradientMode.TO_TRANSPARENT)
+
+    var symmetry by mutableStateOf(SymmetryMode.OFF)
+    var radialCount by mutableIntStateOf(6)
+    var ruler by mutableStateOf(RulerMode.OFF)
+    var rulerAngle by mutableFloatStateOf(0f)
+    var snapLineAngle by mutableStateOf(true)
+
+    /** Palm rejection: when on, fingers only pan and zoom. */
+    var stylusOnly by mutableStateOf(false)
+    var leftHanded by mutableStateOf(false)
+    var viewFlipped by mutableStateOf(false)
+    var resetViewRequest by mutableIntStateOf(0)
+
+    var layersVersion by mutableIntStateOf(0)
+        private set
+    var selectionVersion by mutableIntStateOf(0)
+        private set
+    var canUndo by mutableStateOf(false)
+        private set
+    var canRedo by mutableStateOf(false)
+        private set
+    var transformActive by mutableStateOf(false)
+        private set
+    var modified = false
+        private set
+
+    // ---------- rendering ----------
+    val compositor = Compositor(doc.width, doc.height)
+    private val history = History()
+    private val strokeBuffer = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+    private val strokeCanvas = Canvas(strokeBuffer)
+    private val stroke = StrokeRenderer(strokeBuffer)
+    private val scratch = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+    private val scratchCanvas = Canvas(scratch)
+    private val fullRect = Rect(0, 0, doc.width, doc.height)
+    private val renderRect = Rect()
+    private val strokeBounds = Rect()
+
+    private var strokeActive = false
+    private var strokeKind = StrokeKind.BRUSH
+    private var gradientStartX = 0f
+    private var gradientStartY = 0f
+
+    /** Lasso path in document coordinates while the user is drawing it. */
+    var lassoPath: Path? = null
+        private set
+
+    var floating: FloatingTransform? = null
+        private set
+    private var transformDrag = TransformDrag.MOVE
+    private var lastX = 0f
+    private var lastY = 0f
+
+    /** Set by the canvas view; called whenever pixels or overlays change. */
+    var onInvalidate: (() -> Unit)? = null
+
+    private val copyPaint = Paint().apply { blendMode = BlendMode.SRC }
+    private val strokePaint = Paint()
+    private val dstInPaint = Paint().apply { blendMode = BlendMode.DST_IN }
+    private val dstOutPaint = Paint().apply { blendMode = BlendMode.DST_OUT }
+    private val filterPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    override var selection: Selection? = null
+        set(value) {
+            field = value
+            selectionVersion++
+        }
+
+    init {
+        stroke.centerX = doc.width / 2f
+        stroke.centerY = doc.height / 2f
+        render(null)
+    }
+
+    // ---------- derived values for the UI ----------
+    val activeLayer: Layer? get() = doc.activeLayer
+
+    var activeSize: Float
+        get() = if (tool == Tool.ERASER) eraserSize else brushSize
+        set(v) {
+            val c = v.coerceIn(Brush.MIN_SIZE, Brush.MAX_SIZE)
+            if (tool == Tool.ERASER) eraserSize = c else brushSize = c
+        }
+
+    var activeOpacity: Float
+        get() = if (tool == Tool.ERASER) eraserOpacity else brushOpacity
+        set(v) {
+            val c = v.coerceIn(0.01f, 1f)
+            if (tool == Tool.ERASER) eraserOpacity = c else brushOpacity = c
+        }
+
+    // ---------- tools and brushes ----------
+    fun selectTool(t: Tool) {
+        if (t == tool) return
+        if (tool == Tool.TRANSFORM) applyTransform()
+        if (t == Tool.EYEDROPPER || t == Tool.TRANSFORM) previousTool = tool
+        tool = t
+        if (t == Tool.TRANSFORM) beginTransform()
+    }
+
+    fun selectBrush(b: Brush) {
+        if (tool == Tool.ERASER) {
+            eraser = b
+            eraserSize = b.size
+        } else {
+            brush = b
+            brushSize = b.size
+            brushOpacity = b.opacity
+            if (tool != Tool.BRUSH) selectTool(Tool.BRUSH)
+        }
+    }
+
+    /** Saves edits to the current brush's settings back into the library. */
+    fun updateCurrentBrush(updated: Brush) {
+        val i = brushes.indexOfFirst { it.id == updated.id }
+        if (i >= 0) brushes[i] = updated
+        if (tool == Tool.ERASER) eraser = updated else brush = updated
+    }
+
+    fun resetBrushes() {
+        brushes.clear()
+        brushes.addAll(BrushLibrary.defaults)
+        brush = brushes.first { it.id == brush.id }
+        eraser = brushes.first { it.id == eraser.id }
+    }
+
+    val currentBrush: Brush get() = if (tool == Tool.ERASER) eraser else brush
+
+    fun setColor(c: Int) {
+        primaryColor = c or 0xFF000000.toInt()
+    }
+
+    fun swapColors() {
+        val p = primaryColor
+        primaryColor = secondaryColor
+        secondaryColor = p
+    }
+
+    private fun rememberColor(c: Int) {
+        recentColors.remove(c)
+        recentColors.add(0, c)
+        while (recentColors.size > 12) recentColors.removeAt(recentColors.lastIndex)
+    }
+
+    fun toast(text: String) { message = text }
+
+    // ---------- rendering ----------
+    private fun contentOf(layer: Layer): Bitmap {
+        if (layer.id != doc.activeLayerId) return layer.bitmap
+        val f = floating
+        if (strokeActive) {
+            scratchCanvas.save()
+            scratchCanvas.clipRect(renderRect)
+            scratchCanvas.drawBitmap(layer.bitmap, 0f, 0f, copyPaint)
+            scratchCanvas.drawBitmap(strokeBuffer, 0f, 0f, configureStrokePaint(layer))
+            scratchCanvas.restore()
+            return scratch
+        }
+        if (f != null && f.layerId == layer.id) {
+            scratchCanvas.save()
+            scratchCanvas.clipRect(renderRect)
+            scratchCanvas.drawBitmap(layer.bitmap, 0f, 0f, copyPaint)
+            scratchCanvas.drawBitmap(f.pixels, f.matrix, filterPaint)
+            scratchCanvas.restore()
+            return scratch
+        }
+        return layer.bitmap
+    }
+
+    private fun configureStrokePaint(layer: Layer): Paint = strokePaint.apply {
+        val opacity = when (strokeKind) {
+            StrokeKind.ERASER -> eraserOpacity
+            else -> brushOpacity
+        }
+        alpha = (opacity * 255f).toInt().coerceIn(0, 255)
+        blendMode = when {
+            strokeKind == StrokeKind.ERASER -> BlendMode.DST_OUT
+            layer.alphaLocked -> BlendMode.SRC_ATOP
+            else -> BlendMode.SRC_OVER
+        }
+    }
+
+    fun render(dirty: Rect?) {
+        renderRect.set(dirty ?: fullRect)
+        if (!renderRect.intersect(fullRect)) return
+        compositor.render(doc.layers, renderRect) { contentOf(it) }
+        onInvalidate?.invoke()
+    }
+
+    // ---------- pointer input (document coordinates) ----------
+
+    /**
+     * @param handleRadius touch radius for transform handles, in document pixels.
+     * @return false when the tool refused the touch (a message explains why).
+     */
+    fun pointerDown(x: Float, y: Float, pressure: Float, handleRadius: Float): Boolean {
+        if (busy) return false
+        lastX = x; lastY = y
+        return when (tool) {
+            Tool.BRUSH, Tool.ERASER -> startBrushStroke(x, y, pressure)
+            Tool.GRADIENT -> startGradient(x, y)
+            Tool.EYEDROPPER -> { pickColor(x, y); true }
+            Tool.LASSO -> { lassoPath = Path().apply { moveTo(x, y) }; onInvalidate?.invoke(); true }
+            Tool.FILL, Tool.WAND -> true
+            Tool.TRANSFORM -> startTransformDrag(x, y, handleRadius)
+        }
+    }
+
+    fun pointerMove(x: Float, y: Float, pressure: Float) {
+        when (tool) {
+            Tool.BRUSH, Tool.ERASER -> if (strokeActive) {
+                val d = stroke.move(InputPoint(x, y, pressure))
+                afterStrokeDraw(d)
+            }
+            Tool.GRADIENT -> if (strokeActive) drawGradient(x, y)
+            Tool.EYEDROPPER -> pickColor(x, y)
+            Tool.LASSO -> { lassoPath?.lineTo(x, y); onInvalidate?.invoke() }
+            Tool.TRANSFORM -> dragTransform(x, y)
+            Tool.FILL, Tool.WAND -> Unit
+        }
+        lastX = x; lastY = y
+    }
+
+    fun pointerUp(x: Float, y: Float) {
+        when (tool) {
+            Tool.BRUSH, Tool.ERASER -> if (strokeActive) {
+                afterStrokeDraw(stroke.end())
+                commitStroke()
+            }
+            Tool.GRADIENT -> if (strokeActive) commitStroke()
+            Tool.EYEDROPPER -> {
+                pickColor(x, y)
+                rememberColor(primaryColor)
+                selectTool(previousTool.takeIf { it != Tool.EYEDROPPER } ?: Tool.BRUSH)
+            }
+            Tool.LASSO -> finishLasso()
+            Tool.FILL -> fillAt(x, y)
+            Tool.WAND -> wandAt(x, y)
+            Tool.TRANSFORM -> Unit
+        }
+    }
+
+    /** A second finger landed or the system cancelled: drop the stroke without committing. */
+    fun pointerCancel() {
+        if (strokeActive) {
+            strokeActive = false
+            stroke.clear(strokeBounds)
+            render(strokeBounds)
+        }
+        if (lassoPath != null) {
+            lassoPath = null
+            onInvalidate?.invoke()
+        }
+    }
+
+    private fun editableLayer(): Layer? {
+        val l = doc.activeLayer
+        when {
+            l == null -> toast("Select a layer first")
+            l.locked -> toast("\"${l.name}\" is locked. Unlock it in Layers.")
+            !l.visible -> toast("\"${l.name}\" is hidden. Show it in Layers to draw.")
+            else -> return l
+        }
+        return null
+    }
+
+    // ---------- brush strokes ----------
+    private fun startBrushStroke(x: Float, y: Float, pressure: Float): Boolean {
+        editableLayer() ?: return false
+        val erasing = tool == Tool.ERASER
+        strokeKind = if (erasing) StrokeKind.ERASER else StrokeKind.BRUSH
+        stroke.brush = if (erasing) eraser else brush
+        stroke.size = if (erasing) eraserSize else brushSize
+        stroke.color = if (erasing) Color.BLACK else primaryColor
+        stroke.stabilizer = stroke.brush.stabilizer
+        stroke.symmetry = symmetry
+        stroke.radialCount = radialCount
+        stroke.ruler = ruler
+        stroke.rulerAngleDeg = rulerAngle
+        stroke.snapLineAngle = snapLineAngle
+        strokeBounds.setEmpty()
+        strokeActive = true
+        afterStrokeDraw(stroke.begin(InputPoint(x, y, pressure)))
+        return true
+    }
+
+    private fun afterStrokeDraw(dirty: Rect) {
+        if (dirty.isEmpty) return
+        val r = Rect(dirty)
+        if (!r.intersect(fullRect)) return
+        selection?.let { sel ->
+            strokeCanvas.save()
+            strokeCanvas.clipRect(r)
+            strokeCanvas.drawBitmap(sel.mask, 0f, 0f, dstInPaint)
+            strokeCanvas.restore()
+        }
+        strokeBounds.union(r)
+        render(r)
+    }
+
+    private fun commitStroke() {
+        val layer = doc.activeLayer
+        strokeActive = false
+        val r = Rect(strokeBounds)
+        if (layer == null || r.isEmpty || !r.intersect(fullRect)) {
+            stroke.clear(fullRect)
+            render(null)
+            return
+        }
+        val before = cropOf(layer.bitmap, r)
+        val c = Canvas(layer.bitmap)
+        c.save()
+        c.clipRect(r)
+        c.drawBitmap(strokeBuffer, 0f, 0f, configureStrokePaint(layer))
+        c.restore()
+        val after = cropOf(layer.bitmap, r)
+        stroke.clear(r)
+        layer.contentVersion++
+        push(PixelEntry(layer.id, r, before, after))
+        if (strokeKind == StrokeKind.BRUSH) rememberColor(primaryColor)
+        render(r)
+    }
+
+    // ---------- gradient ----------
+    private fun startGradient(x: Float, y: Float): Boolean {
+        editableLayer() ?: return false
+        strokeKind = StrokeKind.GRADIENT
+        gradientStartX = x
+        gradientStartY = y
+        strokeActive = true
+        drawGradient(x + 1f, y)
+        return true
+    }
+
+    private fun drawGradient(x: Float, y: Float) {
+        strokeCanvas.drawColor(0, PorterDuff.Mode.CLEAR)
+        val end = if (gradientMode == GradientMode.TWO_COLORS) secondaryColor else (primaryColor and 0x00FFFFFF)
+        val p = Paint().apply {
+            shader = LinearGradient(gradientStartX, gradientStartY, x, y, primaryColor, end, Shader.TileMode.CLAMP)
+        }
+        strokeCanvas.drawRect(0f, 0f, doc.width.toFloat(), doc.height.toFloat(), p)
+        strokeBounds.set(fullRect)
+        selection?.let { strokeCanvas.drawBitmap(it.mask, 0f, 0f, dstInPaint) }
+        render(null)
+    }
+
+    // ---------- eyedropper ----------
+    private fun pickColor(x: Float, y: Float) {
+        val ix = x.toInt()
+        val iy = y.toInt()
+        if (ix !in 0 until doc.width || iy !in 0 until doc.height) return
+        val c = compositor.output.getPixel(ix, iy)
+        if (Color.alpha(c) == 0) return
+        primaryColor = c or 0xFF000000.toInt()
+    }
+
+    // ---------- fill and magic wand ----------
+    private fun fillAt(x: Float, y: Float) {
+        val layer = editableLayer() ?: return
+        val ix = x.toInt()
+        val iy = y.toInt()
+        val source = if (fillSampleAll) compositor.output else layer.bitmap
+        val tol = fillTolerance
+        val expand = fillExpand
+        val sel = selection
+        val color = primaryColor
+        val opacity = brushOpacity
+        busy = true
+        scope.launch {
+            val region = withContext(Dispatchers.Default) { FloodFill.region(source, ix, iy, tol, expand, sel) }
+            busy = false
+            if (region == null) {
+                toast(if (sel != null) "Tap inside the selection to fill" else "Tap on the canvas to fill")
+                return@launch
+            }
+            val b = region.bounds
+            val bw = b.width()
+            val bh = b.height()
+            val px = IntArray(bw * bh)
+            for (yy in 0 until bh) {
+                val srcRow = (b.top + yy) * region.width + b.left
+                val dstRow = yy * bw
+                for (xx in 0 until bw) if (region.filled[srcRow + xx]) px[dstRow + xx] = color
+            }
+            val fillBmp = Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888)
+            val before = cropOf(layer.bitmap, b)
+            val p = Paint().apply {
+                alpha = (opacity * 255).toInt()
+                blendMode = if (layer.alphaLocked) BlendMode.SRC_ATOP else BlendMode.SRC_OVER
+            }
+            Canvas(layer.bitmap).drawBitmap(fillBmp, b.left.toFloat(), b.top.toFloat(), p)
+            fillBmp.recycle()
+            val after = cropOf(layer.bitmap, b)
+            layer.contentVersion++
+            push(PixelEntry(layer.id, Rect(b), before, after))
+            rememberColor(color)
+            render(b)
+        }
+    }
+
+    private fun wandAt(x: Float, y: Float) {
+        val layer = doc.activeLayer ?: return
+        val source = if (wandSampleAll) compositor.output else layer.bitmap
+        val ix = x.toInt()
+        val iy = y.toInt()
+        val tol = wandTolerance
+        val mode = selectionMode
+        busy = true
+        scope.launch {
+            val region = withContext(Dispatchers.Default) { FloodFill.region(source, ix, iy, tol, 0, null) }
+            busy = false
+            if (region == null) return@launch
+            val picked = Selection.fromPixels(region.width, region.height, region.filled, region.bounds)
+            setSelectionWithHistory(Selection.combine(selection, picked, mode))
+        }
+    }
+
+    // ---------- selection ----------
+    private fun finishLasso() {
+        val path = lassoPath ?: return
+        lassoPath = null
+        path.close()
+        val sel = Selection.fromPath(doc.width, doc.height, path)
+        if (sel.bounds.width() < 3 && sel.bounds.height() < 3) {
+            // A tap with the lasso clears the selection.
+            if (selectionMode == SelectionMode.REPLACE && selection != null) setSelectionWithHistory(null)
+            onInvalidate?.invoke()
+            return
+        }
+        setSelectionWithHistory(Selection.combine(selection, sel, selectionMode))
+    }
+
+    private fun setSelectionWithHistory(next: Selection?) {
+        val before = selection
+        selection = next
+        push(SelectionEntry(before, next))
+        onInvalidate?.invoke()
+    }
+
+    fun selectAll() = setSelectionWithHistory(Selection.all(doc.width, doc.height))
+    fun deselect() { if (selection != null) setSelectionWithHistory(null) }
+    fun invertSelection() = setSelectionWithHistory(Selection.invert(selection, doc.width, doc.height))
+
+    /** Erases the selected pixels on the active layer. */
+    fun clearSelected() {
+        val sel = selection ?: run { toast("Nothing is selected"); return }
+        val layer = editableLayer() ?: return
+        val r = Rect(sel.bounds)
+        if (!r.intersect(fullRect)) return
+        val before = cropOf(layer.bitmap, r)
+        Canvas(layer.bitmap).drawBitmap(sel.mask, 0f, 0f, dstOutPaint)
+        val after = cropOf(layer.bitmap, r)
+        layer.contentVersion++
+        push(PixelEntry(layer.id, r, before, after))
+        render(r)
+    }
+
+    /** Fills the selection (or the whole layer) with the primary color. */
+    fun fillSelectionOrLayer() {
+        val layer = editableLayer() ?: return
+        val sel = selection
+        val r = Rect(sel?.bounds ?: fullRect)
+        if (!r.intersect(fullRect)) return
+        val before = cropOf(layer.bitmap, r)
+        val p = Paint().apply {
+            color = primaryColor
+            blendMode = if (layer.alphaLocked) BlendMode.SRC_ATOP else BlendMode.SRC_OVER
+        }
+        val c = Canvas(layer.bitmap)
+        if (sel != null) c.drawBitmap(sel.mask, 0f, 0f, p) else c.drawRect(r, p)
+        val after = cropOf(layer.bitmap, r)
+        layer.contentVersion++
+        push(PixelEntry(layer.id, r, before, after))
+        rememberColor(primaryColor)
+        render(r)
+    }
+
+    // ---------- transform ----------
+    private fun beginTransform() {
+        val layer = editableLayer()
+        if (layer == null) {
+            tool = previousToolOrBrush()
+            return
+        }
+        val sel = selection
+        val bounds = if (sel != null) Rect(sel.bounds) else FloodFill.contentBounds(layer.bitmap)
+        if (bounds == null || !bounds.intersect(fullRect) || bounds.isEmpty) {
+            toast("Nothing to transform on \"${layer.name}\"")
+            tool = previousToolOrBrush()
+            return
+        }
+        val layerBefore = layer.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val lifted = cropOf(layer.bitmap, bounds).copy(Bitmap.Config.ARGB_8888, true)
+        val c = Canvas(layer.bitmap)
+        if (sel != null) {
+            // Keep only selected pixels in the lifted piece, and cut them from the layer.
+            val mc = Canvas(lifted)
+            mc.drawBitmap(sel.mask, -bounds.left.toFloat(), -bounds.top.toFloat(), dstInPaint)
+            c.drawBitmap(sel.mask, 0f, 0f, dstOutPaint)
+        } else {
+            c.save()
+            c.clipRect(bounds)
+            c.drawColor(0, PorterDuff.Mode.CLEAR)
+            c.restore()
+        }
+        floating = FloatingTransform(layer.id, lifted, bounds, layerBefore, sel)
+        transformActive = true
+        render(bounds)
+    }
+
+    private fun previousToolOrBrush(): Tool =
+        previousTool.takeIf { it != Tool.TRANSFORM && it != Tool.EYEDROPPER } ?: Tool.BRUSH
+
+    private fun startTransformDrag(x: Float, y: Float, handleRadius: Float): Boolean {
+        val f = floating ?: return false
+        val corners = f.corners()
+        val c = f.center()
+        val rot = rotationHandle(f, handleRadius)
+        transformDrag = when {
+            FloatingTransform.distance(x, y, rot[0], rot[1]) <= handleRadius -> TransformDrag.ROTATE
+            (0 until 4).any { FloatingTransform.distance(x, y, corners[it * 2], corners[it * 2 + 1]) <= handleRadius } -> TransformDrag.SCALE
+            f.contains(x, y) -> TransformDrag.MOVE
+            else -> TransformDrag.ROTATE
+        }
+        if (transformDrag == TransformDrag.SCALE && FloatingTransform.distance(c.x, c.y, x, y) < 1f) transformDrag = TransformDrag.MOVE
+        return true
+    }
+
+    /** Point above the top edge, away from the center, where the rotate handle is drawn. */
+    fun rotationHandle(f: FloatingTransform, handleRadius: Float): FloatArray {
+        val k = f.corners()
+        val mx = (k[0] + k[2]) / 2f
+        val my = (k[1] + k[3]) / 2f
+        val c = f.center()
+        var dx = mx - c.x
+        var dy = my - c.y
+        val len = FloatingTransform.distance(0f, 0f, dx, dy).coerceAtLeast(0.001f)
+        dx /= len; dy /= len
+        val off = handleRadius * 2.2f
+        return floatArrayOf(mx + dx * off, my + dy * off)
+    }
+
+    private fun dragTransform(x: Float, y: Float) {
+        val f = floating ?: return
+        val old = f.mappedBounds()
+        when (transformDrag) {
+            TransformDrag.MOVE -> f.translate(x - lastX, y - lastY)
+            TransformDrag.SCALE -> {
+                val c = f.center()
+                val d0 = FloatingTransform.distance(c.x, c.y, lastX, lastY)
+                val d1 = FloatingTransform.distance(c.x, c.y, x, y)
+                if (d0 > 1f) f.scaleAboutCenter((d1 / d0).coerceIn(0.5f, 2f))
+            }
+            TransformDrag.ROTATE -> {
+                val c = f.center()
+                val a0 = FloatingTransform.angle(c.x, c.y, lastX, lastY)
+                val a1 = FloatingTransform.angle(c.x, c.y, x, y)
+                f.rotateAboutCenter(a1 - a0)
+            }
+        }
+        old.union(f.mappedBounds())
+        render(old)
+    }
+
+    fun flipTransform(horizontal: Boolean) {
+        val f = floating ?: return
+        val old = f.mappedBounds()
+        if (horizontal) f.flipHorizontal() else f.flipVertical()
+        old.union(f.mappedBounds())
+        render(old)
+    }
+
+    fun rotateTransform90() {
+        val f = floating ?: return
+        val old = f.mappedBounds()
+        f.rotateAboutCenter(90f)
+        old.union(f.mappedBounds())
+        render(old)
+    }
+
+    fun applyTransform() {
+        val f = floating ?: return
+        val layer = doc.layerById(f.layerId)
+        floating = null
+        transformActive = false
+        if (layer == null) return
+        Canvas(layer.bitmap).drawBitmap(f.pixels, f.matrix, filterPaint)
+        val r = Rect(f.originalBounds)
+        r.union(f.mappedBounds())
+        if (!r.intersect(fullRect)) r.set(f.originalBounds)
+        val entries = mutableListOf<HistoryEntry>(
+            PixelEntry(layer.id, r, cropOf(f.layerBefore, r), cropOf(layer.bitmap, r)),
+        )
+        val selBefore = f.selectionBefore
+        if (selBefore != null) {
+            // Move the selection with the pixels.
+            val mask = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ALPHA_8)
+            val piece = cropOf(selBefore.mask, f.originalBounds)
+            Canvas(mask).drawBitmap(piece, f.matrix, filterPaint)
+            val moved = Selection.fromMask(mask, f.mappedBounds().also { it.intersect(fullRect) })
+            selection = moved
+            entries.add(SelectionEntry(selBefore, moved))
+        }
+        f.layerBefore.recycle()
+        layer.contentVersion++
+        push(GroupEntry(entries))
+        if (tool == Tool.TRANSFORM) tool = previousToolOrBrush()
+        render(r)
+    }
+
+    fun cancelTransform() {
+        val f = floating ?: return
+        val layer = doc.layerById(f.layerId)
+        floating = null
+        transformActive = false
+        layer?.let { Canvas(it.bitmap).drawBitmap(f.layerBefore, 0f, 0f, copyPaint) }
+        if (tool == Tool.TRANSFORM) tool = previousToolOrBrush()
+        render(null)
+    }
+
+    // ---------- layers ----------
+    fun setActiveLayer(id: Long) {
+        if (floating != null) applyTransform()
+        doc.activeLayerId = id
+        layersChanged()
+    }
+
+    fun addLayer() {
+        val layer = doc.createLayer(doc.nextLayerName())
+        insertLayerAboveActive(layer)
+    }
+
+    private fun insertLayerAboveActive(layer: Layer) {
+        val prev = doc.activeLayerId
+        val index = (doc.activeIndex + 1).coerceIn(0, doc.layers.size)
+        doc.layers.add(index, layer)
+        doc.activeLayerId = layer.id
+        push(LayerAddEntry(layer, index, prev))
+        render(null)
+    }
+
+    fun duplicateLayer() {
+        val src = doc.activeLayer ?: return
+        insertLayerAboveActive(src.copy(doc.newId(), "${src.name} copy"))
+    }
+
+    fun deleteLayer() {
+        val layer = doc.activeLayer ?: return
+        if (doc.layers.size <= 1) { toast("A canvas needs at least one layer"); return }
+        if (floating?.layerId == layer.id) cancelTransform()
+        val index = doc.activeIndex
+        doc.layers.removeAt(index)
+        val next = doc.layers[(index - 1).coerceAtLeast(0)].id
+        doc.activeLayerId = next
+        push(LayerRemoveEntry(layer, index, next))
+        render(null)
+    }
+
+    fun moveLayer(up: Boolean) {
+        val i = doc.activeIndex
+        val to = if (up) i + 1 else i - 1
+        if (i < 0 || to !in doc.layers.indices) return
+        val l = doc.layers.removeAt(i)
+        doc.layers.add(to, l)
+        push(LayerMoveEntry(l.id, i, to))
+        render(null)
+    }
+
+    /** Merges the active layer into the one below it, keeping its blend mode and opacity. */
+    fun mergeDown() {
+        val i = doc.activeIndex
+        if (i <= 0) { toast("There is no layer below to merge into"); return }
+        val top = doc.layers[i]
+        val below = doc.layers[i - 1]
+        if (below.locked) { toast("\"${below.name}\" is locked"); return }
+        val before = below.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val p = Paint().apply {
+            alpha = (top.opacity * 255).toInt()
+            blendMode = top.blendMode.native
+        }
+        val c = Canvas(below.bitmap)
+        if (top.visible) {
+            if (top.clipping) {
+                val tmp = top.bitmap.copy(Bitmap.Config.ARGB_8888, true)
+                Canvas(tmp).drawBitmap(below.bitmap, 0f, 0f, dstInPaint)
+                c.drawBitmap(tmp, 0f, 0f, p)
+                tmp.recycle()
+            } else {
+                c.drawBitmap(top.bitmap, 0f, 0f, p)
+            }
+        }
+        val pixels = PixelEntry(below.id, Rect(fullRect), before, below.bitmap.copy(Bitmap.Config.ARGB_8888, false))
+        doc.layers.removeAt(i)
+        doc.activeLayerId = below.id
+        below.contentVersion++
+        push(GroupEntry(listOf(pixels, LayerRemoveEntry(top, i, below.id))))
+        render(null)
+    }
+
+    fun clearLayer() {
+        val layer = editableLayer() ?: return
+        val before = layer.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        layer.bitmap.eraseColor(0)
+        layer.contentVersion++
+        push(PixelEntry(layer.id, Rect(fullRect), before, layer.bitmap.copy(Bitmap.Config.ARGB_8888, false)))
+        render(null)
+    }
+
+    /** Live preview of a property (for sliders); call [commitLayerProps] when the drag ends. */
+    fun previewLayerProps(id: Long, props: LayerProps) {
+        doc.layerById(id)?.props = props
+        layersChanged()
+        render(null)
+    }
+
+    fun commitLayerProps(id: Long, before: LayerProps, after: LayerProps) {
+        doc.layerById(id)?.props = after
+        if (before != after) push(LayerPropsEntry(id, before, after)) else layersChanged()
+        render(null)
+    }
+
+    fun importImage(bitmap: Bitmap, name: String = "Imported image") {
+        val layer = doc.createLayer(name)
+        val left = (doc.width - bitmap.width) / 2f
+        val top = (doc.height - bitmap.height) / 2f
+        Canvas(layer.bitmap).drawBitmap(bitmap, left, top, filterPaint)
+        insertLayerAboveActive(layer)
+    }
+
+    // ---------- history ----------
+    private fun push(entry: HistoryEntry) {
+        history.push(entry)
+        modified = true
+        layersChanged()
+    }
+
+    private fun layersChanged() {
+        layersVersion++
+        canUndo = history.canUndo
+        canRedo = history.canRedo
+    }
+
+    fun undo() {
+        if (strokeActive || busy) return
+        if (floating != null) { cancelTransform(); return }
+        if (history.undo(doc, this)) afterHistoryStep()
+    }
+
+    fun redo() {
+        if (strokeActive || busy || floating != null) return
+        if (history.redo(doc, this)) afterHistoryStep()
+    }
+
+    private fun afterHistoryStep() {
+        if (doc.activeLayer == null && doc.layers.isNotEmpty()) doc.activeLayerId = doc.layers.last().id
+        modified = true
+        layersChanged()
+        render(null)
+    }
+
+    // ---------- saving ----------
+    fun markSaved() { modified = false }
+
+    /** Flattened copy of the image for export. */
+    fun flattened(): Bitmap {
+        render(null)
+        return compositor.output.copy(Bitmap.Config.ARGB_8888, false)
+    }
+
+    fun release() {
+        strokeBuffer.recycle()
+        scratch.recycle()
+    }
+}

@@ -1,0 +1,9 @@
+<resources>
+    <!-- Base window theme; Compose draws the real UI and follows the system dark mode. -->
+    <style name="Theme.Plume" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+    </style>
+
+    <color name="window_bg">#E9EAEE</color>
+    <color name="ic_launcher_background">#1E2A44</color>
+</resources>

@@ -1,0 +1,68 @@
+# Plume — drawing app for Android (v0.1)
+
+Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
+
+Requirements: Android 10 (API 29) or newer. Built for tablets with a stylus; works on phones.
+
+## Build and install
+
+1. Install [Android Studio](https://developer.android.com/studio) (Ladybug 2024.2 or newer).
+2. **File › Open** and pick this folder. Let Gradle sync; it downloads the Android SDK 35, Gradle 8.11.1 and the libraries.
+3. On the tablet, turn on **Developer options › USB debugging**, plug it in, and press **Run**.
+   Or use **Build › Build App Bundle(s) / APK(s) › Build APK(s)** and copy `app/build/outputs/apk/debug/app-debug.apk` to the device.
+
+### Build on GitHub (no Android Studio needed)
+
+Push this folder to a GitHub repository. The workflow in `.github/workflows/build.yml` builds the APK on every push. Open the repository's **Actions** tab, pick the latest run, and download **plume-debug-apk** under Artifacts. Unzip it and install `app-debug.apk` on the tablet (allow installs from unknown sources when asked). You can also start a build by hand with **Run workflow**.
+
+This code has not been compiled yet. If the first build shows errors, copy the messages from the **Build** panel and send them back for fixes.
+
+## What is in v0.1
+
+| Area | Features |
+| --- | --- |
+| Brushes | 14 original presets (pencil, inks, paint, airbrush, textures, pixel); pen pressure on size and opacity; size 1–500 px; opacity, flow, hardness, spacing, scatter; stabilizer 0–10; anti-alias toggle; search and categories |
+| Eraser | Uses any brush tip; the stylus eraser end erases automatically |
+| Layers | Add, duplicate, delete, merge down, clear, rename, reorder; 17 blend modes; opacity; hide/show; lock; lock transparency; clipping to the layer below; thumbnails |
+| Color | Saturation/brightness square, hue/saturation/brightness sliders, hex input, primary and secondary color with swap, recent colors, palette, eyedropper |
+| Fill | Flood fill with tolerance, current layer or all layers, edge cover; fill or erase a selection |
+| Gradient | Linear, color-to-transparent or primary-to-secondary, respects the selection |
+| Selection | Lasso, magic wand (tolerance, sample all layers), new/add/subtract, select all, invert, deselect |
+| Transform | Move, scale, rotate, flip horizontal/vertical, rotate 90°, apply or cancel; works on the selection or the whole layer |
+| Assist | Symmetry (left-right, top-bottom, four-way, radial 2–16); straight-line ruler with 15° snap; parallel-line ruler |
+| Canvas | Pinch zoom, pan, rotate (snaps level near 0°); two-finger tap undo, three-finger tap redo; palm rejection while the stylus draws; "stylus only" mode; flip view; fit to screen; brush cursor on stylus hover |
+| Files | Gallery with thumbnails; new canvas presets or custom size up to 4096 px; autosave when leaving or switching apps; export PNG to Pictures/Plume; import an image as a layer |
+| History | Undo/redo for strokes, fills, transforms, selections and layer changes (256 MB budget, 100 steps) |
+
+## Design rules followed
+
+- **Nothing traps the user.** Every panel has a visible Close button. Back closes the top-most panel, then cancels a transform, then leaves focus mode, then returns to the gallery. Focus mode always shows an "Exit focus" button.
+- **The app sits under Android.** No forced orientation, theme follows the system dark/light setting, no system settings are changed.
+- **Accessible.** Touch targets are at least 48 dp; icon buttons have TalkBack labels; the vertical sliders support TalkBack adjustments; every gesture has a button alternative (undo/redo, fit view).
+
+## Code map
+
+```
+app/src/main/java/app/plume/draw/
+  MainActivity.kt          gallery <-> editor switch, autosave on stop
+  AppViewModel.kt          create/open/save/export/import projects
+  engine/
+    Document.kt Layer.kt   canvas and layer model, blend modes
+    Compositor.kt          flattens layers (dirty-rect, clipping groups)
+    Brush.kt               brush presets and stamp generation
+    StrokeRenderer.kt      dabs, pressure, stabilizer, rulers, symmetry
+    FloodFill.kt           fill and magic-wand region search
+    Selection.kt           selection masks and combine modes
+    Transform.kt           floating pixels for the Transform tool
+    History.kt             undo/redo entries
+    ProjectIO.kt           project files, PNG export, image import
+  ui/editor/               canvas view, controller, toolbar, panels
+  ui/gallery/              gallery and new-canvas dialog
+  ui/theme/                colors (light and dark)
+```
+
+## Known limits and next steps
+
+- Rendering uses the CPU. Very large canvases (4096 px) with many layers may lag; the next step is a GPU (OpenGL/Vulkan) compositor.
+- UI text is in English inside the Kotlin files; move it to `strings.xml` before translating.
+- Not yet built: text tool, filters, perspective rulers, layer folders, custom brush import, PSD export, animation, and cloud features.

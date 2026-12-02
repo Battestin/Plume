@@ -1,0 +1,85 @@
+package app.plume.draw.engine
+
+import android.graphics.Bitmap
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.Rect
+
+/**
+ * Flattens the layer stack into [output]. Only the dirty rectangle is redrawn,
+ * which keeps stroke updates cheap on large canvases.
+ *
+ * Clipping groups: a run of clipping layers sits on the nearest non-clipping
+ * layer below it (the base). Each clipping layer is masked by the base's alpha,
+ * blended into the group with its own mode, and the group is then blended into
+ * the output with the base's mode and opacity.
+ */
+class Compositor(width: Int, height: Int) {
+    val output: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val outCanvas = Canvas(output)
+
+    private val group: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val groupCanvas = Canvas(group)
+
+    private val clipTmp: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val clipCanvas = Canvas(clipTmp)
+
+    private val fullRect = Rect(0, 0, width, height)
+    private val layerPaint = Paint()
+    private val dstInPaint = Paint().apply { blendMode = BlendMode.DST_IN }
+
+    private fun paintFor(layer: Layer): Paint = layerPaint.apply {
+        alpha = (layer.opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        blendMode = layer.blendMode.native
+    }
+
+    /**
+     * @param contentOf returns the pixels to show for a layer. Normally the layer's
+     * bitmap; for the active layer it may include a stroke or transform preview.
+     */
+    fun render(layers: List<Layer>, dirty: Rect?, contentOf: (Layer) -> Bitmap) {
+        val clip = Rect(dirty ?: fullRect)
+        if (!clip.intersect(fullRect)) return
+
+        outCanvas.save()
+        outCanvas.clipRect(clip)
+        outCanvas.drawColor(0, PorterDuff.Mode.CLEAR)
+
+        var i = 0
+        while (i < layers.size) {
+            val base = layers[i]
+            var j = i + 1
+            while (j < layers.size && layers[j].clipping) j++
+
+            if (base.visible) {
+                val baseContent = contentOf(base)
+                val hasVisibleClips = (i + 1 until j).any { layers[it].visible }
+                if (!hasVisibleClips) {
+                    outCanvas.drawBitmap(baseContent, 0f, 0f, paintFor(base))
+                } else {
+                    groupCanvas.save()
+                    groupCanvas.clipRect(clip)
+                    groupCanvas.drawColor(0, PorterDuff.Mode.CLEAR)
+                    groupCanvas.drawBitmap(baseContent, 0f, 0f, null)
+                    for (k in i + 1 until j) {
+                        val clipped = layers[k]
+                        if (!clipped.visible) continue
+                        clipCanvas.save()
+                        clipCanvas.clipRect(clip)
+                        clipCanvas.drawColor(0, PorterDuff.Mode.CLEAR)
+                        clipCanvas.drawBitmap(contentOf(clipped), 0f, 0f, null)
+                        clipCanvas.drawBitmap(baseContent, 0f, 0f, dstInPaint)
+                        clipCanvas.restore()
+                        groupCanvas.drawBitmap(clipTmp, 0f, 0f, paintFor(clipped))
+                    }
+                    groupCanvas.restore()
+                    outCanvas.drawBitmap(group, 0f, 0f, paintFor(base))
+                }
+            }
+            i = j
+        }
+        outCanvas.restore()
+    }
+}
