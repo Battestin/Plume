@@ -16,6 +16,18 @@ android {
         versionName = "0.3.0"
     }
 
+    // Every build signs with this same key, so a new version installs over the old one.
+    // It is the standard public debug key (password "android"), not a secret: it is only
+    // for testing. Publishing on Google Play needs a private release key instead.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             // Shrinks and obfuscates the code and removes unused resources.
