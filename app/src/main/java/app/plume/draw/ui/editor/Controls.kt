@@ -1,6 +1,31 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture as awaitGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.material.icons.filled.Check
+import app.plume.draw.AppSettings
+import app.plume.draw.R
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -63,10 +88,12 @@ fun VerticalSlider(
     valueText: String,
     modifier: Modifier = Modifier,
     height: Dp = 180.dp,
+    onDragChange: (Boolean) -> Unit = {},
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.outlineVariant
     val change by rememberUpdatedState(onValueChange)
+    val dragging by rememberUpdatedState(onDragChange)
     Box(
         modifier
             .width(48.dp)
@@ -82,14 +109,19 @@ fun VerticalSlider(
                 fun toValue(y: Float) = (1f - (y - pad) / (size.height - 2 * pad)).coerceIn(0f, 1f)
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    dragging(true)
                     change(toValue(down.position.y))
                     down.consume()
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val p = ev.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!p.pressed) break
-                        change(toValue(p.position.y))
-                        p.consume()
+                    try {
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val p = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!p.pressed) break
+                            change(toValue(p.position.y))
+                            p.consume()
+                        }
+                    } finally {
+                        dragging(false)
                     }
                 }
             },
@@ -164,9 +196,9 @@ fun PanelSurface(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 12.dp,
     ) {
         Column {
             Row(
@@ -175,7 +207,9 @@ fun PanelSurface(
             ) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 actions()
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close $title") }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_named, title))
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             content()
@@ -237,4 +271,130 @@ object PlumeIcons {
             }
         }.build()
     }
+}
+
+
+/** A light tick for toggles and selections, when haptics are on in Settings. */
+@Composable
+fun rememberHaptic(): () -> Unit {
+    val h = LocalHapticFeedback.current
+    return { if (AppSettings.haptics) h.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+}
+
+/**
+ * A setting that is on or off. The whole row is the target; its icon, tint and
+ * check mark change with the state so the result of a tap is visible at once.
+ */
+@Composable
+fun OptionRow(
+    icon: ImageVector,
+    title: String,
+    description: String?,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptic = rememberHaptic()
+    val bg by animateColorAsState(if (checked) scheme.primary.copy(alpha = 0.14f) else Color.Transparent, tween(180), label = "bg")
+    val tint by animateColorAsState(if (checked) scheme.primary else scheme.onSurfaceVariant, tween(180), label = "tint")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+            }
+            .clickable { haptic(); onChange(!checked) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal)
+            if (description != null) {
+                Text(description, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** Segmented single choice with a check on the selected item. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> SegmentedChoice(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    val haptic = rememberHaptic()
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, o ->
+            SegmentedButton(
+                selected = o == selected,
+                onClick = { haptic(); onSelect(o) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+            ) { Text(label(o), maxLines = 1) }
+        }
+    }
+}
+
+/** A small labelled action: icon above a short word, so its meaning is never a guess. */
+@Composable
+fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, destructive: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val color = when {
+        !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+        destructive -> scheme.error
+        else -> scheme.onSurface
+    }
+    Column(
+        Modifier
+            .width(72.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    }
+}
+
+/**
+ * Invisible layer behind an open panel: a touch anywhere outside the panel closes it
+ * (and does not draw). Hidden from TalkBack, which uses the panel's Close button.
+ */
+@Composable
+fun DismissScrim(onDismiss: () -> Unit) {
+    val dismiss by rememberUpdatedState(onDismiss)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clearAndSetSemantics { }
+            .pointerInput(Unit) {
+                awaitGestures {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    dismiss()
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        ev.changes.forEach { it.consume() }
+                        if (ev.changes.none { it.pressed }) break
+                    }
+                }
+            },
+    )
+}
+
+/** Translucent floating container for the editor's chrome. */
+@Composable
+fun GlassSurface(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp), content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 6.dp,
+        content = content,
+    )
 }

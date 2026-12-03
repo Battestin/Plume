@@ -14,6 +14,8 @@ import android.graphics.Shader
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import app.plume.draw.AppSettings
+import app.plume.draw.R
 import app.plume.draw.engine.SymmetryMode
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -27,6 +29,9 @@ import kotlin.math.min
  * - Stylus or one finger: use the current tool (fingers only pan when "stylus only" is on).
  * - Two fingers: pan, pinch-zoom, rotate. Quick two-finger tap: undo. Three-finger tap: redo.
  * - Touches from the palm are ignored while the stylus is drawing.
+ * - Palm rejection (setting): large contacts, and finger touches while the pen is
+ *   near the screen or was just lifted, never draw.
+ * - S Pen only (setting): fingers never draw; one finger pans.
  */
 @SuppressLint("ViewConstructor")
 class CanvasView(context: Context) : View(context) {
@@ -95,13 +100,19 @@ class CanvasView(context: Context) : View(context) {
     private var gestureStartRawX = 0f
     private var gestureStartRawY = 0f
 
+    /** Last time the stylus touched or hovered, for palm rejection. */
+    private var lastStylusSeen = 0L
+    private var ignoringPalm = false
+    private val pxPerMm = resources.displayMetrics.xdpi / 25.4f
+    private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     private var hoverX = -1f
     private var hoverY = -1f
 
     private val pt = FloatArray(2)
 
     init {
-        contentDescription = "Drawing canvas"
+        contentDescription = context.getString(R.string.drawing_canvas)
         isFocusable = true
     }
 
@@ -186,6 +197,18 @@ class CanvasView(context: Context) : View(context) {
 
         canvas.restore()
 
+        if (c.sizePreview) {
+            // Shows the real brush size, at the current zoom, while the size slider moves.
+            val r = (c.activeSize / 2f * scale).coerceAtLeast(1.5f * density)
+            previewPaint.style = Paint.Style.FILL
+            previewPaint.color = Color.argb(40, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+            canvas.drawCircle(width / 2f, height / 2f, r, previewPaint)
+            previewPaint.style = Paint.Style.STROKE
+            previewPaint.strokeWidth = 2f * density
+            previewPaint.color = accentColor
+            canvas.drawCircle(width / 2f, height / 2f, r, previewPaint)
+        }
+
         if (hoverX >= 0 && (c.tool == Tool.BRUSH || c.tool == Tool.ERASER)) {
             cursorPaint.color = Color.argb(200, 255, 255, 255)
             cursorPaint.strokeWidth = 1.5f * density
@@ -251,7 +274,10 @@ class CanvasView(context: Context) : View(context) {
     // ---------------- input ----------------
     override fun onHoverEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> { hoverX = event.x; hoverY = event.y }
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                hoverX = event.x; hoverY = event.y
+                if (isStylus(event, 0)) lastStylusSeen = SystemClock.uptimeMillis()
+            }
             MotionEvent.ACTION_HOVER_EXIT -> { hoverX = -1f; hoverY = -1f }
         }
         invalidate()
@@ -261,6 +287,22 @@ class CanvasView(context: Context) : View(context) {
     private fun isStylus(e: MotionEvent, index: Int): Boolean {
         val t = e.getToolType(index)
         return t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER
+    }
+
+    /** A finger contact that is probably the side of the hand. */
+    private fun isPalm(e: MotionEvent, index: Int): Boolean {
+        if (!AppSettings.palmRejection || isStylus(e, index)) return false
+        val bigContact = e.getTouchMajor(index) / pxPerMm > 18f
+        val penNearby = SystemClock.uptimeMillis() - lastStylusSeen < 600
+        return bigContact || penNearby
+    }
+
+    private fun noteStylus(c: EditorController) {
+        lastStylusSeen = SystemClock.uptimeMillis()
+        if (!AppSettings.stylusOnly && !AppSettings.stylusHintShown) {
+            AppSettings.markStylusHintShown()
+            c.toast(R.string.msg_stylus_hint)
+        }
     }
 
     private fun pressureOf(e: MotionEvent, index: Int, historical: Int = -1): Float {
@@ -276,19 +318,29 @@ class CanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 hoverX = -1f
                 gestureMaxPointers = 1
+                ignoringPalm = false
                 val stylus = isStylus(e, 0)
-                if (!stylus && c.stylusOnly) {
-                    beginPan(e)
-                } else {
-                    startDrawing(e, 0, stylus)
+                if (stylus) noteStylus(c)
+                when {
+                    !stylus && AppSettings.stylusOnly -> beginPan(e)
+                    isPalm(e, 0) -> { ignoringPalm = true; mode = Mode.NONE }
+                    else -> startDrawing(e, 0, stylus)
                 }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx = e.actionIndex
                 gestureMaxPointers = maxOf(gestureMaxPointers, e.pointerCount)
                 val newIsStylus = isStylus(e, idx)
+                if (newIsStylus) noteStylus(c)
                 when {
+                    ignoringPalm && newIsStylus -> { ignoringPalm = false; startDrawing(e, idx, true) }
+                    ignoringPalm -> Unit // more of the hand: keep ignoring
                     mode == Mode.DRAW && drawIsStylus && !newIsStylus -> Unit // palm while drawing: ignore
+                    mode == Mode.DRAW && !drawIsStylus && isPalm(e, idx) -> {
+                        c.pointerCancel()
+                        mode = Mode.NONE
+                        ignoringPalm = true
+                    }
                     mode == Mode.DRAW && !drawIsStylus && newIsStylus -> {
                         // The first touch was the palm; the stylus is the real input.
                         c.pointerCancel()
@@ -310,7 +362,13 @@ class CanvasView(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> when (mode) {
                 Mode.DRAW -> {
                     val i = e.findPointerIndex(drawPointerId)
-                    if (i >= 0) {
+                    if (i >= 0 && !drawIsStylus && isPalm(e, i)) {
+                        // The contact grew into a palm: drop the stroke.
+                        c.pointerCancel()
+                        mode = Mode.NONE
+                        ignoringPalm = true
+                    } else if (i >= 0) {
+                        if (drawIsStylus) lastStylusSeen = SystemClock.uptimeMillis()
                         for (h in 0 until e.historySize) {
                             toDoc(e.getHistoricalX(i, h), e.getHistoricalY(i, h))
                             c.pointerMove(pt[0], pt[1], pressureOf(e, i, h))
@@ -347,8 +405,10 @@ class CanvasView(context: Context) : View(context) {
                     }
                     Mode.NONE -> Unit
                 }
+                if (drawIsStylus) lastStylusSeen = SystemClock.uptimeMillis()
                 mode = Mode.NONE
                 drawPointerId = -1
+                ignoringPalm = false
             }
             MotionEvent.ACTION_CANCEL -> {
                 if (mode == Mode.DRAW) c.pointerCancel()

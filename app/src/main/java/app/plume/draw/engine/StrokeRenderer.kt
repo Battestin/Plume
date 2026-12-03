@@ -7,6 +7,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.RectF
+import app.plume.draw.R
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -19,12 +20,13 @@ import kotlin.random.Random
 
 data class InputPoint(val x: Float, val y: Float, val pressure: Float)
 
-enum class SymmetryMode(val label: String) {
-    OFF("Off"), LEFT_RIGHT("Left-right"), TOP_BOTTOM("Top-bottom"), FOUR_WAY("Four-way"), RADIAL("Radial")
+enum class SymmetryMode(val labelRes: Int) {
+    OFF(R.string.off), LEFT_RIGHT(R.string.sym_left_right), TOP_BOTTOM(R.string.sym_top_bottom),
+    FOUR_WAY(R.string.sym_four_way), RADIAL(R.string.sym_radial)
 }
 
-enum class RulerMode(val label: String) {
-    OFF("Off"), LINE("Straight line"), PARALLEL("Parallel lines")
+enum class RulerMode(val labelRes: Int) {
+    OFF(R.string.off), LINE(R.string.ruler_line), PARALLEL(R.string.ruler_parallel)
 }
 
 /**

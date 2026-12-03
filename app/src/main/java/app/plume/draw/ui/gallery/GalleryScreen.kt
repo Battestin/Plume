@@ -63,7 +63,18 @@ import androidx.compose.ui.unit.dp
 import app.plume.draw.AppViewModel
 import app.plume.draw.engine.ProjectIO
 import app.plume.draw.engine.ProjectInfo
+import app.plume.draw.R
+import app.plume.draw.ui.editor.PanelSurface
 import app.plume.draw.ui.editor.RenameDialog
+import app.plume.draw.ui.editor.SettingsContent
+import app.plume.draw.ui.editor.text
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -75,19 +86,30 @@ fun GalleryScreen(vm: AppViewModel) {
     var showNew by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<ProjectInfo?>(null) }
     var deleting by remember { mutableStateOf<ProjectInfo?>(null) }
+    var settingsOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
+    val msg = vm.galleryMessage?.text()
     LaunchedEffect(vm.galleryMessage) {
-        vm.galleryMessage?.let { snackbar.showSnackbar(it); vm.galleryMessage = null }
+        if (msg != null) { snackbar.showSnackbar(msg); vm.galleryMessage = null }
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("My artworks", fontWeight = FontWeight.SemiBold) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.my_artworks), fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    IconButton(onClick = { settingsOpen = true }) {
+                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showNew = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("New canvas") },
+                text = { Text(stringResource(R.string.new_canvas)) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -96,14 +118,14 @@ fun GalleryScreen(vm: AppViewModel) {
             if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (vm.projects.isEmpty()) {
                 Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No artworks yet", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.no_artworks), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Start a new canvas to draw. Your work is saved on this device automatically.",
+                        stringResource(R.string.no_artworks_desc),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
                     )
-                    TextButton(onClick = { showNew = true }, modifier = Modifier.padding(top = 16.dp)) { Text("New canvas") }
+                    TextButton(onClick = { showNew = true }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.new_canvas)) }
                 }
             } else {
                 LazyVerticalGrid(
@@ -128,13 +150,26 @@ fun GalleryScreen(vm: AppViewModel) {
     }
 
     if (showNew) {
+        val paper = stringResource(R.string.layer_paper)
+        val first = stringResource(R.string.layer_n, 1)
         NewCanvasDialog(onDismiss = { showNew = false }) { name, w, h ->
             showNew = false
-            vm.create(name, w, h)
+            vm.create(name, w, h, paper, first)
+        }
+    }
+    if (settingsOpen) {
+        Dialog(onDismissRequest = { settingsOpen = false }) {
+            PanelSurface(
+                title = stringResource(R.string.settings),
+                onClose = { settingsOpen = false },
+                modifier = Modifier.widthIn(max = 480.dp).heightIn(max = 640.dp),
+            ) {
+                SettingsContent(Modifier.verticalScroll(rememberScrollState()).padding(12.dp))
+            }
         }
     }
     renaming?.let { p ->
-        RenameDialog("Rename artwork", p.name, onDismiss = { renaming = null }) {
+        RenameDialog(stringResource(R.string.rename_artwork), p.name, onDismiss = { renaming = null }) {
             vm.rename(p.id, it)
             renaming = null
         }
@@ -142,14 +177,14 @@ fun GalleryScreen(vm: AppViewModel) {
     deleting?.let { p ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete \"${p.name}\"?") },
-            text = { Text("This removes the artwork and its layers from this device. It can't be undone.") },
+            title = { Text(stringResource(R.string.delete_artwork_title, p.name)) },
+            text = { Text(stringResource(R.string.delete_artwork_desc)) },
             confirmButton = {
                 TextButton(onClick = { vm.delete(p.id); deleting = null }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -176,7 +211,7 @@ private fun ProjectCard(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .background(Color(0xFFE6E6E6))
-                    .clickable(onClickLabel = "Open ${p.name}", role = Role.Button, onClick = onOpen),
+                    .clickable(onClickLabel = stringResource(R.string.open_named, p.name), role = Role.Button, onClick = onOpen),
                 contentAlignment = Alignment.Center,
             ) {
                 thumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp)) }
@@ -192,12 +227,12 @@ private fun ProjectCard(
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Options for ${p.name}") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options_for, p.name)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Open") }, onClick = { menu = false; onOpen() })
-                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
-                        DropdownMenuItem(text = { Text("Export PNG") }, onClick = { menu = false; onExport() })
-                        DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.open)) }, onClick = { menu = false; onOpen() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; onRename() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.export_png)) }, onClick = { menu = false; onExport() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
                     }
                 }
             }
@@ -205,20 +240,21 @@ private fun ProjectCard(
     }
 }
 
-private data class SizePreset(val label: String, val w: Int, val h: Int)
+private data class SizePreset(val labelRes: Int, val w: Int, val h: Int)
 
 private val presets = listOf(
-    SizePreset("Tablet landscape", 2560, 1600),
-    SizePreset("Tablet portrait", 1600, 2560),
-    SizePreset("Square", 2048, 2048),
-    SizePreset("Full HD", 1920, 1080),
-    SizePreset("Phone wallpaper", 1080, 1920),
-    SizePreset("Small sketch", 1200, 900),
+    SizePreset(R.string.preset_tablet_landscape, 2560, 1600),
+    SizePreset(R.string.preset_tablet_portrait, 1600, 2560),
+    SizePreset(R.string.preset_square, 2048, 2048),
+    SizePreset(R.string.preset_full_hd, 1920, 1080),
+    SizePreset(R.string.preset_phone_wallpaper, 1080, 1920),
+    SizePreset(R.string.preset_small_sketch, 1200, 900),
 )
 
 @Composable
 private fun NewCanvasDialog(onDismiss: () -> Unit, onCreate: (String, Int, Int) -> Unit) {
-    var name by remember { mutableStateOf("Untitled") }
+    val untitled = stringResource(R.string.untitled)
+    var name by remember { mutableStateOf(untitled) }
     var selected by remember { mutableStateOf(0) } // index in presets, or -1 for custom
     var customW by remember { mutableStateOf("2000") }
     var customH by remember { mutableStateOf("2000") }
@@ -229,17 +265,17 @@ private fun NewCanvasDialog(onDismiss: () -> Unit, onCreate: (String, Int, Int) 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New canvas") },
+        title = { Text(stringResource(R.string.new_canvas)) },
         text = {
             Column {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it.take(60) }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 presets.forEachIndexed { i, p ->
                     Row(
                         Modifier.fillMaxWidth().selectable(selected == i, role = Role.RadioButton) { selected = i }.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected == i, onClick = null)
-                        Text("${p.label}  ·  ${p.w} × ${p.h}", modifier = Modifier.padding(start = 8.dp))
+                        Text("${stringResource(p.labelRes)}  ·  ${p.w} × ${p.h}", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
                 Row(
@@ -247,22 +283,22 @@ private fun NewCanvasDialog(onDismiss: () -> Unit, onCreate: (String, Int, Int) 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected == -1, onClick = null)
-                    Text("Custom size", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.custom_size), modifier = Modifier.padding(start = 8.dp))
                 }
                 if (selected == -1) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            customW, { customW = it.filter(Char::isDigit).take(4) }, label = { Text("Width") }, singleLine = true,
+                            customW, { customW = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.width)) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(120.dp),
                         )
                         OutlinedTextField(
-                            customH, { customH = it.filter(Char::isDigit).take(4) }, label = { Text("Height") }, singleLine = true,
+                            customH, { customH = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.height)) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(120.dp),
                         )
                     }
                     if (!customValid) {
                         Text(
-                            "Width and height must be between 16 and ${ProjectIO.MAX_SIDE} px.",
+                            stringResource(R.string.size_limits, ProjectIO.MAX_SIDE),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -274,8 +310,8 @@ private fun NewCanvasDialog(onDismiss: () -> Unit, onCreate: (String, Int, Int) 
             TextButton(enabled = canCreate, onClick = {
                 if (selected >= 0) onCreate(name, presets[selected].w, presets[selected].h)
                 else if (cw != null && ch != null) onCreate(name, cw, ch)
-            }) { Text("Create") }
+            }) { Text(stringResource(R.string.create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

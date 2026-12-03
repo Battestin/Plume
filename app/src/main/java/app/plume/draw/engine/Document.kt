@@ -35,20 +35,21 @@ class Document(val width: Int, val height: Int) {
 
     fun indexOf(id: Long): Int = layers.indexOfFirst { it.id == id }
 
-    fun nextLayerName(): String {
-        var n = layers.size + 1
-        while (layers.any { it.name == "Layer $n" }) n++
-        return "Layer $n"
+    /** First "Layer N" name not used yet; [format] turns N into the translated name. */
+    fun nextLayerName(format: (Int) -> String): String {
+        var n = layers.size
+        while (layers.any { it.name == format(n) }) n++
+        return format(n)
     }
 
     companion object {
         /** New document with a white paper layer and one empty drawing layer. */
-        fun blank(width: Int, height: Int): Document {
+        fun blank(width: Int, height: Int, paperName: String, firstLayerName: String): Document {
             val doc = Document(width, height)
-            val paper = doc.createLayer("Paper")
+            val paper = doc.createLayer(paperName)
             Canvas(paper.bitmap).drawColor(Color.WHITE)
             doc.layers.add(paper)
-            val first = doc.createLayer("Layer 1")
+            val first = doc.createLayer(firstLayerName)
             doc.layers.add(first)
             doc.activeLayerId = first.id
             return doc

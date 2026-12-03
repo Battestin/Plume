@@ -16,8 +16,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.plume.draw.R
 import app.plume.draw.engine.Brush
 import app.plume.draw.engine.BrushLibrary
+import app.plume.draw.engine.BrushStore
 import app.plume.draw.engine.Compositor
 import app.plume.draw.engine.Document
 import app.plume.draw.engine.FloatingTransform
@@ -46,16 +48,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Tool(val label: String) {
-    BRUSH("Brush"), ERASER("Eraser"), FILL("Fill"), GRADIENT("Gradient"),
-    EYEDROPPER("Eyedropper"), LASSO("Lasso select"), WAND("Magic wand"), TRANSFORM("Transform"),
+enum class Tool(val labelRes: Int) {
+    BRUSH(R.string.tool_brush), ERASER(R.string.tool_eraser), FILL(R.string.tool_fill), GRADIENT(R.string.tool_gradient),
+    EYEDROPPER(R.string.tool_eyedropper), LASSO(R.string.tool_lasso), WAND(R.string.tool_wand), TRANSFORM(R.string.tool_transform),
 }
 
-enum class Panel { NONE, LAYERS, BRUSHES, COLOR, ASSIST, MENU }
+enum class Panel { NONE, LAYERS, BRUSHES, BRUSH_EDITOR, COLOR, ASSIST, SETTINGS }
 
-enum class GradientMode(val label: String) {
-    TO_TRANSPARENT("Color to transparent"), TWO_COLORS("Primary to secondary")
+enum class GradientMode(val labelRes: Int) {
+    TO_TRANSPARENT(R.string.gradient_to_transparent), TWO_COLORS(R.string.gradient_two_colors)
 }
+
+/** Text the UI translates when it shows it. Args may be strings, numbers or other UiTexts. */
+data class UiText(val res: Int, val args: List<Any> = emptyList())
+
+/** Kind of short status shown in the HUD pill; the UI picks an icon for each. */
+enum class HudKind { INFO, ON, OFF, UNDO, REDO, DONE }
+
+data class Hud(val text: UiText, val kind: HudKind, val id: Long)
 
 private enum class StrokeKind { BRUSH, ERASER, GRADIENT }
 private enum class TransformDrag { MOVE, SCALE, ROTATE }
@@ -79,17 +89,28 @@ class EditorController(
     private var previousTool = Tool.BRUSH
     var panel by mutableStateOf(Panel.NONE)
     var focusMode by mutableStateOf(false)
-    var message by mutableStateOf<String?>(null)
+    /** A message that needs reading (shown as a snackbar). */
+    var message by mutableStateOf<UiText?>(null)
+    /** A short, discreet status after an action (shown as a fading pill). */
+    var hud by mutableStateOf<Hud?>(null)
+        private set
+    private var hudCounter = 0L
     var busy by mutableStateOf(false)
         private set
+    /** True while the size slider is dragged: the canvas previews the brush size. */
+    var sizePreview by mutableStateOf(false)
+    /** Brush that the brush editor is editing. */
+    var editingBrushId by mutableStateOf<String?>(null)
 
-    val brushes = mutableStateListOf<Brush>().apply { addAll(BrushLibrary.defaults) }
-    var brush by mutableStateOf(BrushLibrary.defaults.first())
-        private set
-    var eraser by mutableStateOf(BrushLibrary.defaults.first { it.id == "soft-round" })
-        private set
-    var brushSize by mutableFloatStateOf(brush.size)
-    var brushOpacity by mutableFloatStateOf(brush.opacity)
+    /** Turns string resources into text for names stored in the document (set by the UI). */
+    var resolve: (Int, Array<out Any>) -> String = { _, _ -> "" }
+
+    private var brushId by mutableStateOf(BrushLibrary.defaults.first().id)
+    private var eraserId by mutableStateOf("soft-round")
+    val brush: Brush get() = BrushStore.byId(brushId) ?: BrushLibrary.defaults.first()
+    val eraser: Brush get() = BrushStore.byId(eraserId) ?: BrushLibrary.defaults.first { it.id == "soft-round" }
+    var brushSize by mutableFloatStateOf(BrushLibrary.defaults.first().size)
+    var brushOpacity by mutableFloatStateOf(1f)
     var eraserSize by mutableFloatStateOf(30f)
     var eraserOpacity by mutableFloatStateOf(1f)
 
@@ -111,9 +132,6 @@ class EditorController(
     var rulerAngle by mutableFloatStateOf(0f)
     var snapLineAngle by mutableStateOf(true)
 
-    /** Palm rejection: when on, fingers only pan and zoom. */
-    var stylusOnly by mutableStateOf(false)
-    var leftHanded by mutableStateOf(false)
     var viewFlipped by mutableStateOf(false)
     var resetViewRequest by mutableIntStateOf(0)
 
@@ -206,28 +224,20 @@ class EditorController(
 
     fun selectBrush(b: Brush) {
         if (tool == Tool.ERASER) {
-            eraser = b
+            eraserId = b.id
             eraserSize = b.size
         } else {
-            brush = b
+            brushId = b.id
             brushSize = b.size
             brushOpacity = b.opacity
             if (tool != Tool.BRUSH) selectTool(Tool.BRUSH)
         }
     }
 
-    /** Saves edits to the current brush's settings back into the library. */
-    fun updateCurrentBrush(updated: Brush) {
-        val i = brushes.indexOfFirst { it.id == updated.id }
-        if (i >= 0) brushes[i] = updated
-        if (tool == Tool.ERASER) eraser = updated else brush = updated
-    }
-
-    fun resetBrushes() {
-        brushes.clear()
-        brushes.addAll(BrushLibrary.defaults)
-        brush = brushes.first { it.id == brush.id }
-        eraser = brushes.first { it.id == eraser.id }
+    /** Called after the brush library changes, so a deleted brush is never left selected. */
+    fun ensureBrushesExist() {
+        if (BrushStore.byId(brushId) == null) brushId = BrushLibrary.defaults.first().id
+        if (BrushStore.byId(eraserId) == null) eraserId = "soft-round"
     }
 
     val currentBrush: Brush get() = if (tool == Tool.ERASER) eraser else brush
@@ -248,7 +258,13 @@ class EditorController(
         while (recentColors.size > 12) recentColors.removeAt(recentColors.lastIndex)
     }
 
-    fun toast(text: String) { message = text }
+    fun toast(res: Int, vararg args: Any) { message = UiText(res, args.toList()) }
+
+    fun showHud(kind: HudKind, res: Int, vararg args: Any) {
+        hud = Hud(UiText(res, args.toList()), kind, ++hudCounter)
+    }
+
+    fun clearHud(id: Long) { if (hud?.id == id) hud = null }
 
     // ---------- rendering ----------
     private fun contentOf(layer: Layer): Bitmap {
@@ -337,6 +353,7 @@ class EditorController(
             Tool.EYEDROPPER -> {
                 pickColor(x, y)
                 rememberColor(primaryColor)
+                showHud(HudKind.DONE, R.string.hud_color_picked, "#" + hex(primaryColor))
                 selectTool(previousTool.takeIf { it != Tool.EYEDROPPER } ?: Tool.BRUSH)
             }
             Tool.LASSO -> finishLasso()
@@ -362,9 +379,9 @@ class EditorController(
     private fun editableLayer(): Layer? {
         val l = doc.activeLayer
         when {
-            l == null -> toast("Select a layer first")
-            l.locked -> toast("\"${l.name}\" is locked. Unlock it in Layers.")
-            !l.visible -> toast("\"${l.name}\" is hidden. Show it in Layers to draw.")
+            l == null -> toast(R.string.msg_select_layer)
+            l.locked -> toast(R.string.msg_layer_locked, l.name)
+            !l.visible -> toast(R.string.msg_layer_hidden, l.name)
             else -> return l
         }
         return null
@@ -476,7 +493,7 @@ class EditorController(
             val region = withContext(Dispatchers.Default) { FloodFill.region(source, ix, iy, tol, expand, sel) }
             busy = false
             if (region == null) {
-                toast(if (sel != null) "Tap inside the selection to fill" else "Tap on the canvas to fill")
+                toast(if (sel != null) R.string.msg_tap_inside_selection else R.string.msg_tap_canvas_fill)
                 return@launch
             }
             val b = region.bounds
@@ -500,6 +517,7 @@ class EditorController(
             layer.contentVersion++
             push(PixelEntry(layer.id, Rect(b), before, after))
             rememberColor(color)
+            showHud(HudKind.DONE, R.string.hud_filled)
             render(b)
         }
     }
@@ -543,13 +561,25 @@ class EditorController(
         onInvalidate?.invoke()
     }
 
-    fun selectAll() = setSelectionWithHistory(Selection.all(doc.width, doc.height))
-    fun deselect() { if (selection != null) setSelectionWithHistory(null) }
-    fun invertSelection() = setSelectionWithHistory(Selection.invert(selection, doc.width, doc.height))
+    fun selectAll() {
+        setSelectionWithHistory(Selection.all(doc.width, doc.height))
+        showHud(HudKind.DONE, R.string.hud_selected_all)
+    }
+
+    fun deselect() {
+        if (selection == null) return
+        setSelectionWithHistory(null)
+        showHud(HudKind.OFF, R.string.hud_deselected)
+    }
+
+    fun invertSelection() {
+        setSelectionWithHistory(Selection.invert(selection, doc.width, doc.height))
+        showHud(HudKind.DONE, R.string.hud_selection_inverted)
+    }
 
     /** Erases the selected pixels on the active layer. */
     fun clearSelected() {
-        val sel = selection ?: run { toast("Nothing is selected"); return }
+        val sel = selection ?: run { toast(R.string.msg_nothing_selected); return }
         val layer = editableLayer() ?: return
         val r = Rect(sel.bounds)
         if (!r.intersect(fullRect)) return
@@ -558,6 +588,7 @@ class EditorController(
         val after = cropOf(layer.bitmap, r)
         layer.contentVersion++
         push(PixelEntry(layer.id, r, before, after))
+        showHud(HudKind.DONE, R.string.hud_selection_erased)
         render(r)
     }
 
@@ -578,6 +609,7 @@ class EditorController(
         layer.contentVersion++
         push(PixelEntry(layer.id, r, before, after))
         rememberColor(primaryColor)
+        showHud(HudKind.DONE, R.string.hud_filled)
         render(r)
     }
 
@@ -591,7 +623,7 @@ class EditorController(
         val sel = selection
         val bounds = if (sel != null) Rect(sel.bounds) else FloodFill.contentBounds(layer.bitmap)
         if (bounds == null || !bounds.intersect(fullRect) || bounds.isEmpty) {
-            toast("Nothing to transform on \"${layer.name}\"")
+            toast(R.string.msg_nothing_to_transform, layer.name)
             tool = previousToolOrBrush()
             return
         }
@@ -711,6 +743,7 @@ class EditorController(
         layer.contentVersion++
         push(GroupEntry(entries))
         if (tool == Tool.TRANSFORM) tool = previousToolOrBrush()
+        showHud(HudKind.DONE, R.string.hud_transform_applied)
         render(r)
     }
 
@@ -721,6 +754,7 @@ class EditorController(
         transformActive = false
         layer?.let { Canvas(it.bitmap).drawBitmap(f.layerBefore, 0f, 0f, copyPaint) }
         if (tool == Tool.TRANSFORM) tool = previousToolOrBrush()
+        showHud(HudKind.OFF, R.string.hud_transform_cancelled)
         render(null)
     }
 
@@ -732,8 +766,9 @@ class EditorController(
     }
 
     fun addLayer() {
-        val layer = doc.createLayer(doc.nextLayerName())
+        val layer = doc.createLayer(doc.nextLayerName { n -> resolve(R.string.layer_n, arrayOf(n)) })
         insertLayerAboveActive(layer)
+        showHud(HudKind.DONE, R.string.hud_layer_added)
     }
 
     private fun insertLayerAboveActive(layer: Layer) {
@@ -747,18 +782,20 @@ class EditorController(
 
     fun duplicateLayer() {
         val src = doc.activeLayer ?: return
-        insertLayerAboveActive(src.copy(doc.newId(), "${src.name} copy"))
+        insertLayerAboveActive(src.copy(doc.newId(), resolve(R.string.layer_copy, arrayOf(src.name))))
+        showHud(HudKind.DONE, R.string.hud_layer_duplicated)
     }
 
     fun deleteLayer() {
         val layer = doc.activeLayer ?: return
-        if (doc.layers.size <= 1) { toast("A canvas needs at least one layer"); return }
+        if (doc.layers.size <= 1) { toast(R.string.msg_need_one_layer); return }
         if (floating?.layerId == layer.id) cancelTransform()
         val index = doc.activeIndex
         doc.layers.removeAt(index)
         val next = doc.layers[(index - 1).coerceAtLeast(0)].id
         doc.activeLayerId = next
         push(LayerRemoveEntry(layer, index, next))
+        showHud(HudKind.DONE, R.string.hud_layer_deleted, layer.name)
         render(null)
     }
 
@@ -769,16 +806,17 @@ class EditorController(
         val l = doc.layers.removeAt(i)
         doc.layers.add(to, l)
         push(LayerMoveEntry(l.id, i, to))
+        showHud(HudKind.DONE, if (up) R.string.hud_layer_moved_up else R.string.hud_layer_moved_down)
         render(null)
     }
 
     /** Merges the active layer into the one below it, keeping its blend mode and opacity. */
     fun mergeDown() {
         val i = doc.activeIndex
-        if (i <= 0) { toast("There is no layer below to merge into"); return }
+        if (i <= 0) { toast(R.string.msg_no_layer_below); return }
         val top = doc.layers[i]
         val below = doc.layers[i - 1]
-        if (below.locked) { toast("\"${below.name}\" is locked"); return }
+        if (below.locked) { toast(R.string.msg_layer_locked, below.name); return }
         val before = below.bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val p = Paint().apply {
             alpha = (top.opacity * 255).toInt()
@@ -800,6 +838,7 @@ class EditorController(
         doc.activeLayerId = below.id
         below.contentVersion++
         push(GroupEntry(listOf(pixels, LayerRemoveEntry(top, i, below.id))))
+        showHud(HudKind.DONE, R.string.hud_layer_merged, below.name)
         render(null)
     }
 
@@ -809,6 +848,7 @@ class EditorController(
         layer.bitmap.eraseColor(0)
         layer.contentVersion++
         push(PixelEntry(layer.id, Rect(fullRect), before, layer.bitmap.copy(Bitmap.Config.ARGB_8888, false)))
+        showHud(HudKind.DONE, R.string.hud_layer_cleared)
         render(null)
     }
 
@@ -822,15 +862,30 @@ class EditorController(
     fun commitLayerProps(id: Long, before: LayerProps, after: LayerProps) {
         doc.layerById(id)?.props = after
         if (before != after) push(LayerPropsEntry(id, before, after)) else layersChanged()
+        describePropsChange(before, after)
         render(null)
     }
 
-    fun importImage(bitmap: Bitmap, name: String = "Imported image") {
-        val layer = doc.createLayer(name)
+    /** One short line saying what a property change did, so a tap never feels silent. */
+    private fun describePropsChange(b: LayerProps, a: LayerProps) {
+        when {
+            b.visible != a.visible -> showHud(if (a.visible) HudKind.ON else HudKind.OFF, if (a.visible) R.string.hud_layer_shown else R.string.hud_layer_hidden, a.name)
+            b.locked != a.locked -> showHud(if (a.locked) HudKind.ON else HudKind.OFF, if (a.locked) R.string.hud_layer_locked else R.string.hud_layer_unlocked, a.name)
+            b.clipping != a.clipping -> showHud(if (a.clipping) HudKind.ON else HudKind.OFF, if (a.clipping) R.string.hud_clipping_on else R.string.hud_clipping_off)
+            b.alphaLocked != a.alphaLocked -> showHud(if (a.alphaLocked) HudKind.ON else HudKind.OFF, if (a.alphaLocked) R.string.hud_alpha_lock_on else R.string.hud_alpha_lock_off)
+            b.blendMode != a.blendMode -> showHud(HudKind.DONE, R.string.hud_blend, UiText(a.blendMode.labelRes))
+            b.name != a.name -> showHud(HudKind.DONE, R.string.hud_layer_renamed)
+            b.opacity != a.opacity -> showHud(HudKind.DONE, R.string.hud_opacity, (a.opacity * 100).toInt())
+        }
+    }
+
+    fun importImage(bitmap: Bitmap) {
+        val layer = doc.createLayer(resolve(R.string.layer_imported, emptyArray()))
         val left = (doc.width - bitmap.width) / 2f
         val top = (doc.height - bitmap.height) / 2f
         Canvas(layer.bitmap).drawBitmap(bitmap, left, top, filterPaint)
         insertLayerAboveActive(layer)
+        showHud(HudKind.DONE, R.string.hud_image_imported)
     }
 
     // ---------- history ----------
@@ -849,12 +904,18 @@ class EditorController(
     fun undo() {
         if (strokeActive || busy) return
         if (floating != null) { cancelTransform(); return }
-        if (history.undo(doc, this)) afterHistoryStep()
+        if (history.undo(doc, this)) {
+            afterHistoryStep()
+            showHud(HudKind.UNDO, R.string.hud_undo)
+        }
     }
 
     fun redo() {
         if (strokeActive || busy || floating != null) return
-        if (history.redo(doc, this)) afterHistoryStep()
+        if (history.redo(doc, this)) {
+            afterHistoryStep()
+            showHud(HudKind.REDO, R.string.hud_redo)
+        }
     }
 
     private fun afterHistoryStep() {
@@ -862,6 +923,17 @@ class EditorController(
         modified = true
         layersChanged()
         render(null)
+    }
+
+    // ---------- view ----------
+    fun toggleViewFlip() {
+        viewFlipped = !viewFlipped
+        showHud(if (viewFlipped) HudKind.ON else HudKind.OFF, if (viewFlipped) R.string.hud_view_flipped else R.string.hud_view_unflipped)
+    }
+
+    fun fitView() {
+        resetViewRequest++
+        showHud(HudKind.DONE, R.string.hud_view_fit)
     }
 
     // ---------- saving ----------
@@ -878,3 +950,6 @@ class EditorController(
         scratch.recycle()
     }
 }
+
+/** Hex code of a color without alpha, for labels. */
+fun hex(c: Int): String = "%06X".format(c and 0xFFFFFF)

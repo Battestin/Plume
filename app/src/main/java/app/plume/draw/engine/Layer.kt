@@ -2,26 +2,27 @@ package app.plume.draw.engine
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode
+import app.plume.draw.R
 
 /** Layer blend modes, mapped to Android's native blend modes (API 29+). */
-enum class LayerBlendMode(val label: String, val native: BlendMode) {
-    NORMAL("Normal", BlendMode.SRC_OVER),
-    MULTIPLY("Multiply", BlendMode.MULTIPLY),
-    SCREEN("Screen", BlendMode.SCREEN),
-    OVERLAY("Overlay", BlendMode.OVERLAY),
-    DARKEN("Darken", BlendMode.DARKEN),
-    LIGHTEN("Lighten", BlendMode.LIGHTEN),
-    COLOR_DODGE("Color dodge", BlendMode.COLOR_DODGE),
-    COLOR_BURN("Color burn", BlendMode.COLOR_BURN),
-    HARD_LIGHT("Hard light", BlendMode.HARD_LIGHT),
-    SOFT_LIGHT("Soft light", BlendMode.SOFT_LIGHT),
-    ADD("Add", BlendMode.PLUS),
-    DIFFERENCE("Difference", BlendMode.DIFFERENCE),
-    EXCLUSION("Exclusion", BlendMode.EXCLUSION),
-    HUE("Hue", BlendMode.HUE),
-    SATURATION("Saturation", BlendMode.SATURATION),
-    COLOR("Color", BlendMode.COLOR),
-    LUMINOSITY("Luminosity", BlendMode.LUMINOSITY),
+enum class LayerBlendMode(val labelRes: Int, val native: BlendMode) {
+    NORMAL(R.string.blend_normal, BlendMode.SRC_OVER),
+    MULTIPLY(R.string.blend_multiply, BlendMode.MULTIPLY),
+    SCREEN(R.string.blend_screen, BlendMode.SCREEN),
+    OVERLAY(R.string.blend_overlay, BlendMode.OVERLAY),
+    DARKEN(R.string.blend_darken, BlendMode.DARKEN),
+    LIGHTEN(R.string.blend_lighten, BlendMode.LIGHTEN),
+    COLOR_DODGE(R.string.blend_color_dodge, BlendMode.COLOR_DODGE),
+    COLOR_BURN(R.string.blend_color_burn, BlendMode.COLOR_BURN),
+    HARD_LIGHT(R.string.blend_hard_light, BlendMode.HARD_LIGHT),
+    SOFT_LIGHT(R.string.blend_soft_light, BlendMode.SOFT_LIGHT),
+    ADD(R.string.blend_add, BlendMode.PLUS),
+    DIFFERENCE(R.string.blend_difference, BlendMode.DIFFERENCE),
+    EXCLUSION(R.string.blend_exclusion, BlendMode.EXCLUSION),
+    HUE(R.string.blend_hue, BlendMode.HUE),
+    SATURATION(R.string.blend_saturation, BlendMode.SATURATION),
+    COLOR(R.string.blend_color, BlendMode.COLOR),
+    LUMINOSITY(R.string.blend_luminosity, BlendMode.LUMINOSITY),
 }
 
 /** Layer properties that can be changed and undone as one unit. */

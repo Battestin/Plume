@@ -13,6 +13,7 @@ import app.plume.draw.engine.Document
 import app.plume.draw.engine.ProjectIO
 import app.plume.draw.engine.ProjectInfo
 import app.plume.draw.ui.editor.EditorController
+import app.plume.draw.ui.editor.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,7 +32,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Bumped after saves so gallery thumbnails reload. */
     var thumbsVersion by mutableIntStateOf(0)
         private set
-    var galleryMessage by mutableStateOf<String?>(null)
+    var galleryMessage by mutableStateOf<UiText?>(null)
 
     init { refresh() }
 
@@ -41,18 +42,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun create(name: String, width: Int, height: Int) {
+    fun create(name: String, width: Int, height: Int, paperName: String, firstLayerName: String) {
         val w = width.coerceIn(16, ProjectIO.MAX_SIDE)
         val h = height.coerceIn(16, ProjectIO.MAX_SIDE)
         loading = true
         viewModelScope.launch {
             try {
-                val doc = withContext(Dispatchers.Default) { Document.blank(w, h) }
+                val doc = withContext(Dispatchers.Default) { Document.blank(w, h, paperName, firstLayerName) }
                 val c = EditorController(doc, ProjectIO.newId(), name.ifBlank { "Untitled" }, viewModelScope)
                 editor = c
                 save(c, force = true)
             } catch (e: OutOfMemoryError) {
-                galleryMessage = "Not enough memory for a $w × $h canvas. Try a smaller size."
+                galleryMessage = UiText(R.string.msg_no_memory_size, listOf(w, h))
             } finally {
                 loading = false
             }
@@ -66,9 +67,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val (name, doc) = withContext(Dispatchers.IO) { ProjectIO.load(ctx, id) }
                 editor = EditorController(doc, id, name, viewModelScope)
             } catch (e: Exception) {
-                galleryMessage = "Could not open this artwork."
+                galleryMessage = UiText(R.string.msg_open_failed)
             } catch (e: OutOfMemoryError) {
-                galleryMessage = "Not enough memory to open this artwork."
+                galleryMessage = UiText(R.string.msg_no_memory_open)
             } finally {
                 loading = false
             }
@@ -90,7 +91,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             c.markSaved()
             thumbsVersion++
         } catch (e: Exception) {
-            c.toast("Saving failed: ${e.message ?: "unknown error"}")
+            c.toast(R.string.msg_save_failed, e.message ?: "?")
         } finally {
             saving = false
         }
@@ -118,7 +119,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val bmp = c.flattened()
             val uri = withContext(Dispatchers.IO) { ProjectIO.exportPng(ctx, bmp, c.name) }
             bmp.recycle()
-            c.toast(if (uri != null) "Saved to Pictures/Plume" else "Export failed")
+            if (uri != null) c.toast(R.string.msg_saved_to_pictures) else c.toast(R.string.msg_export_failed)
         }
     }
 
@@ -130,7 +131,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.importImage(bmp)
                 bmp.recycle()
             } catch (e: Exception) {
-                c.toast("Could not import that image")
+                c.toast(R.string.msg_import_failed)
             }
         }
     }
@@ -145,7 +146,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     ProjectIO.exportPng(ctx, comp.output, name) != null
                 }.getOrDefault(false)
             }
-            galleryMessage = if (ok) "Saved to Pictures/Plume" else "Export failed"
+            galleryMessage = UiText(if (ok) R.string.msg_saved_to_pictures else R.string.msg_export_failed)
         }
     }
 

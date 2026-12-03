@@ -9,8 +9,11 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import app.plume.draw.R
 
-enum class SelectionMode(val label: String) { REPLACE("New"), ADD("Add"), SUBTRACT("Subtract") }
+enum class SelectionMode(val labelRes: Int) {
+    REPLACE(R.string.sel_new), ADD(R.string.sel_add), SUBTRACT(R.string.sel_subtract)
+}
 
 /**
  * A pixel selection stored as an alpha mask the size of the document.
