@@ -86,3 +86,32 @@ fun EditorController.newFolderFromLayers(ids: Set<Long>, name: String) {
     }
     showHud(HudKind.DONE, R.string.hud_folder_created)
 }
+
+/**
+ * Moves a layer (dragged in the list) to sit just above or below another one, joining
+ * that layer's folder. One undo step.
+ */
+fun EditorController.moveLayerNextTo(id: Long, anchorId: Long, above: Boolean) {
+    if (id == anchorId) return
+    val anchor = doc.layerById(anchorId) ?: return
+    val layer = doc.layerById(id) ?: return
+    structural {
+        doc.layers.remove(layer)
+        val at = doc.layers.indexOf(anchor)
+        doc.layers.add(if (above) at + 1 else at, layer)
+        layer.folderId = anchor.folderId
+    }
+    showHud(HudKind.DONE, R.string.hud_layer_moved)
+}
+
+/** Puts a dragged layer at the top of a folder. */
+fun EditorController.moveLayerIntoFolder(id: Long, folderId: Long) {
+    val layer = doc.layerById(id) ?: return
+    structural {
+        doc.layers.remove(layer)
+        val top = doc.layers.indexOfLast { it.folderId == folderId }
+        doc.layers.add(if (top >= 0) top + 1 else doc.layers.size, layer)
+        layer.folderId = folderId
+    }
+    showHud(HudKind.DONE, R.string.hud_moved_to_folder)
+}

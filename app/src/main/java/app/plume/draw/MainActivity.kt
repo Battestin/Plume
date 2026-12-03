@@ -40,7 +40,7 @@ class MainActivity : AppCompatActivity() {
             // Wide color only while an artwork made in Display P3 is open, and only on screens that can show it.
             val wide = vm.editor?.doc?.wideColor == true
             LaunchedEffect(wide) {
-                window.colorMode = if (wide && resources.configuration.isScreenWideColorGamut) ActivityInfo.COLOR_MODE_WIDE_COLOR
+                window.colorMode = if (wide && resources.configuration.isScreenWideColorGamut) ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
                 else ActivityInfo.COLOR_MODE_DEFAULT
             }
             PlumeTheme {

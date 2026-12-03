@@ -59,6 +59,13 @@ class Layer(
     var folderId: Long = 0L
 
     /**
+     * Optional mask: the layer shows only where the mask is opaque. Editing the mask never
+     * changes the layer's own pixels, so hidden parts can always be brought back.
+     */
+    var mask: Bitmap? = null
+    var maskEnabled: Boolean = true
+
+    /**
      * Brush strokes still editable as whole strokes (for the stroke eraser), drawn on top
      * of [base]. Any other pixel change "bakes" them into plain pixels.
      */
@@ -88,6 +95,8 @@ class Layer(
     fun copy(newId: Long, newName: String = name): Layer {
         val l = Layer(newId, newName, bitmap.copy(Bitmap.Config.ARGB_8888, true))
         l.props = props.copy(name = newName)
+        l.mask = mask?.copy(Bitmap.Config.ARGB_8888, true)
+        l.maskEnabled = maskEnabled
         return l
     }
 }

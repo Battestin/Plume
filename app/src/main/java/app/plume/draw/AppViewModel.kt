@@ -369,7 +369,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(id: String) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { ProjectIO.delete(ctx, id) }
+            AppSettings.forgetAtelierPick(id)
             refresh()
         }
+    }
+
+    /** Saves the whole artwork as a .plume file where the user chose (Drive, Files, …). */
+    fun exportProjectFile(id: String, uri: Uri) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    ctx.contentResolver.openOutputStream(uri)?.use { ProjectIO.exportProjectFile(ctx, id, it) } != null
+                }.getOrDefault(false)
+            }
+            galleryMessage = UiText(if (ok) R.string.msg_project_exported else R.string.msg_export_failed)
+        }
+    }
+
+    /** Opens a .plume file as a new artwork in the gallery. */
+    fun importProjectFile(uri: Uri) {
+        loading = true
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    ctx.contentResolver.openInputStream(uri)?.use { ProjectIO.importProjectFile(ctx, it) } != null
+                }.getOrDefault(false)
+            }
+            loading = false
+            galleryMessage = UiText(if (ok) R.string.msg_project_imported else R.string.msg_project_import_failed)
+            refresh()
+        }
+    }
+
+    /** Hangs a work in the atelier or takes it down; says so when the wall is full. */
+    fun toggleAtelierPick(id: String) {
+        if (!AppSettings.toggleAtelierPick(id)) galleryMessage = UiText(R.string.msg_atelier_full, listOf(ATELIER_WALL))
     }
 }

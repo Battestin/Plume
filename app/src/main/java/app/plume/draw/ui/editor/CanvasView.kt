@@ -178,6 +178,18 @@ class CanvasView(context: Context) : View(context) {
         // Smooth when zoomed out, crisp pixels when zoomed in.
         canvas.drawBitmap(c.compositor.output, 0f, 0f, if (scale >= 2f) pixelPaint else bitmapPaint)
 
+        // Light table: the reference laid over the art for tracing. Shown only, never saved.
+        val ref = c.reference
+        if (c.traceOn && ref != null && !ref.isRecycled) {
+            c.referenceOnCanvas()?.let { r ->
+                canvas.save()
+                canvas.clipRect(0f, 0f, dw, dh)
+                tracePaint.alpha = (c.traceOpacity.coerceIn(0f, 1f) * 255f).toInt()
+                canvas.drawBitmap(ref, null, r, tracePaint)
+                canvas.restore()
+            }
+        }
+
         c.selection?.let { sel ->
             selectionPaint.color = accentColor
             selectionPaint.alpha = 56
@@ -186,6 +198,7 @@ class CanvasView(context: Context) : View(context) {
 
         drawSymmetryGuides(canvas, c, scale)
         drawGuides(canvas, c, scale)
+        drawCopyGrid(canvas, c, scale)
 
         c.lassoPath?.let { path ->
             linePaint.color = accentColor
@@ -259,6 +272,53 @@ class CanvasView(context: Context) : View(context) {
             SymmetryMode.OFF -> Unit
         }
         linePaint.pathEffect = null
+    }
+
+    private val tracePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val copyGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val cellLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(220, 30, 30, 30) }
+    private val cellLabelHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(200, 255, 255, 255)
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    /**
+     * The copy grid: equal squares over the part of the canvas that matches the reference,
+     * each labeled (A1, B1, …) like the same grid on the reference window.
+     */
+    private fun drawCopyGrid(canvas: Canvas, c: EditorController, scale: Float) {
+        if (!c.copyGridOn) return
+        val g = c.copyGridOnCanvas()
+        val cols = c.copyGridCols.coerceIn(1, 26)
+        val rows = c.copyGridRows.coerceIn(1, 50)
+        // A light halo under a dark line keeps the grid readable on any color.
+        for (pass in 0..1) {
+            copyGridPaint.color = if (pass == 0) Color.argb(150, 255, 255, 255) else Color.argb(200, 30, 30, 30)
+            copyGridPaint.strokeWidth = (if (pass == 0) 3.5f else 1.4f) * density / scale
+            for (i in 0..cols) {
+                val x = g.left + g.width() * i / cols
+                canvas.drawLine(x, g.top, x, g.bottom, copyGridPaint)
+            }
+            for (j in 0..rows) {
+                val y = g.top + g.height() * j / rows
+                canvas.drawLine(g.left, y, g.right, y, copyGridPaint)
+            }
+        }
+        // Labels only when the squares are big enough on screen to hold them.
+        if (g.width() / cols * scale < 34f * density || g.height() / rows * scale < 24f * density) return
+        val text = 11f * density / scale
+        cellLabelPaint.textSize = text
+        cellLabelHalo.textSize = text
+        cellLabelHalo.strokeWidth = 3f * density / scale
+        val pad = 4f * density / scale
+        for (i in 0 until cols) for (j in 0 until rows) {
+            val label = "${'A' + i}${j + 1}"
+            val x = g.left + g.width() * i / cols + pad
+            val y = g.top + g.height() * j / rows + pad + text
+            canvas.drawText(label, x, y, cellLabelHalo)
+            canvas.drawText(label, x, y, cellLabelPaint)
+        }
     }
 
     /** Grid and perspective lines, drawn in document space over the artwork. */

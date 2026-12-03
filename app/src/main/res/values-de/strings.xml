@@ -3,6 +3,8 @@
     <string name="add">Hinzufügen</string>
     <string name="add_current_color">Aktuelle Farbe hinzufügen</string>
     <string name="add_layer">Ebene hinzufügen</string>
+    <string name="add_mask">Maske hinzufügen</string>
+    <string name="add_mask_from_selection">Maske aus Auswahl hinzufügen</string>
     <string name="add_text">Text hinzufügen</string>
     <string name="adjust">Anpassen</string>
     <string name="adjust_scope_layer">Ändert die ganze Ebene „%1$s“.</string>
@@ -12,6 +14,7 @@
     <string name="all">Alle</string>
     <string name="angle">Winkel</string>
     <string name="apply">Anwenden</string>
+    <string name="apply_mask">Anwenden</string>
     <string name="assist_note">Lineale und Symmetrie gelten für Pinsel und Radierer. Hier jederzeit ausschalten.</string>
     <string name="assist_title">Hilfen und Hilfslinien</string>
     <string name="atelier">Atelier</string>
@@ -107,6 +110,11 @@
     <string name="continue_label">Weiter</string>
     <string name="contrast">Kontrast</string>
     <string name="copies">Kopien</string>
+    <string name="copy_aids">Von einer Vorlage abzeichnen</string>
+    <string name="copy_aids_need_reference">Öffne ein Referenzbild, um Leuchttisch und Raster darauf zu nutzen.</string>
+    <string name="copy_aids_settings">Abzeichnen-Einstellungen…</string>
+    <string name="copy_grid">Abzeichenraster</string>
+    <string name="copy_grid_desc">Dieselben nummerierten Felder auf Leinwand und Referenz, um Feld für Feld abzuzeichnen.</string>
     <string name="cover_edges">Kanten abdecken</string>
     <string name="create">Erstellen</string>
     <string name="create_canvas">Leinwand erstellen</string>
@@ -122,11 +130,13 @@
     <string name="delete_artwork_title">„%1$s“ löschen?</string>
     <string name="delete_layers_desc">Mit Rückgängig holst du sie zurück.</string>
     <string name="delete_layers_title">Ausgewählte Ebenen löschen (%1$d)?</string>
+    <string name="delete_mask">Maske löschen</string>
     <string name="delete_named">%1$s löschen</string>
     <string name="deselect">Auswahl aufheben</string>
     <string name="done">Fertig</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">Ziehe an den Ecken, um die Größe zu ändern</string>
+    <string name="drag_to_move">Ziehen, um %1$s zu verschieben</string>
     <string name="drawing_canvas">Zeichenfläche</string>
     <string name="duplicate">Duplizieren</string>
     <string name="easel_new_canvas">Staffelei: neue Leinwand beginnen</string>
@@ -134,6 +144,7 @@
     <string name="edit_brush_named">%1$s bearbeiten</string>
     <string name="edit_vanishing_points">Fluchtpunkte verschieben</string>
     <string name="edit_vanishing_points_desc">Wenn an, die orangen Punkte auf der Leinwand ziehen. Zum Zeichnen ausschalten.</string>
+    <string name="editing_mask">Malen auf der Maske</string>
     <string name="erase">Löschen</string>
     <string name="eraser_pixel">Pixel-Radierer</string>
     <string name="eraser_stroke">Strich-Radierer</string>
@@ -144,6 +155,7 @@
     <string name="export">Exportieren</string>
     <string name="export_jpg">Als JPG exportieren</string>
     <string name="export_png">Als PNG exportieren</string>
+    <string name="export_project_file">Projektdatei speichern (.plume)</string>
     <string name="export_video">Zeitraffer-Video exportieren</string>
     <string name="fewer_layers">Weniger Ebenen</string>
     <string name="file_format">Dateiformat</string>
@@ -174,8 +186,11 @@
     <string name="gradient_to_transparent">Farbe zu transparent</string>
     <string name="gradient_two_colors">Primär zu sekundär</string>
     <string name="grid">Raster</string>
+    <string name="grid_columns">Spalten</string>
+    <string name="grid_rows">Zeilen</string>
     <string name="grid_size">Rastergröße</string>
     <string name="guides">Hilfslinien</string>
+    <string name="hang_in_atelier">Im Atelier aufhängen</string>
     <string name="haptics">Haptisches Feedback</string>
     <string name="haptics_desc">Ein leichtes Ticken beim Wechseln von Werkzeugen oder Optionen.</string>
     <string name="hardness">Härte</string>
@@ -205,7 +220,11 @@
     <string name="hud_clipping_on">Auf untere Ebene beschnitten</string>
     <string name="hud_color_added">Farbe zur Palette hinzugefügt</string>
     <string name="hud_color_picked">%1$s aufgenommen</string>
+    <string name="hud_copy_grid_off">Abzeichenraster aus</string>
+    <string name="hud_copy_grid_on">Abzeichenraster an</string>
     <string name="hud_deselected">Auswahl aufgehoben</string>
+    <string name="hud_editing_layer">Wieder auf der Ebene malen</string>
+    <string name="hud_editing_mask">Malen auf der Maske: Pinsel verbirgt, Radierer holt zurück</string>
     <string name="hud_eraser_on">Radierer</string>
     <string name="hud_filled">Gefüllt</string>
     <string name="hud_folder_created">Ordner erstellt</string>
@@ -222,6 +241,7 @@
     <string name="hud_layer_hidden">%1$s ausgeblendet</string>
     <string name="hud_layer_locked">%1$s gesperrt</string>
     <string name="hud_layer_merged">In %1$s zusammengeführt</string>
+    <string name="hud_layer_moved">Ebene verschoben</string>
     <string name="hud_layer_moved_down">Nach unten verschoben</string>
     <string name="hud_layer_moved_up">Nach oben verschoben</string>
     <string name="hud_layer_renamed">Umbenannt</string>
@@ -231,6 +251,15 @@
     <string name="hud_layers_hidden">Ebenen ausgeblendet: %1$d</string>
     <string name="hud_layers_shown">Ebenen eingeblendet: %1$d</string>
     <string name="hud_left_folder">Ebene aus dem Ordner genommen</string>
+    <string name="hud_light_table_off">Leuchttisch aus</string>
+    <string name="hud_light_table_on">Leuchttisch an</string>
+    <string name="hud_mask_added">Maske hinzugefügt: Pinsel verbirgt, Radierer holt zurück</string>
+    <string name="hud_mask_applied">Maske auf die Ebene angewendet</string>
+    <string name="hud_mask_deleted">Maske gelöscht</string>
+    <string name="hud_mask_from_selection">Maske hinzugefügt: Nur die Auswahl ist sichtbar</string>
+    <string name="hud_mask_inverted">Maske umgekehrt</string>
+    <string name="hud_mask_off">Maske aus</string>
+    <string name="hud_mask_on">Maske an</string>
     <string name="hud_moved_to_folder">Ebene in den Ordner verschoben</string>
     <string name="hud_opacity">Deckkraft %1$d %%</string>
     <string name="hud_palette_from_reference">Palette aus der Referenz erstellt</string>
@@ -250,7 +279,10 @@
     <string name="hud_view_flipped">Ansicht gespiegelt</string>
     <string name="hud_view_unflipped">Ansicht normal</string>
     <string name="hue">Farbton</string>
+    <string name="hung_in_atelier">Hängt im Atelier</string>
     <string name="import_image">Bild als Ebene importieren</string>
+    <string name="import_project">Projektdatei öffnen (.plume)</string>
+    <string name="invert_mask">Umkehren</string>
     <string name="invert_selection">Auswahl umkehren</string>
     <string name="italic">Kursiv</string>
     <string name="keep_one_layer">Mindestens eine Ebene bleibt: Wähle eine ab, um die übrigen zu löschen.</string>
@@ -272,6 +304,9 @@
     <string name="layout_and_feedback">Layout und Rückmeldung</string>
     <string name="left_handed">Linkshänder-Layout</string>
     <string name="left_handed_desc">Schieberegler rechts, Bereiche links.</string>
+    <string name="light_table">Leuchttisch</string>
+    <string name="light_table_chip">Leuchttisch · %1$d %%</string>
+    <string name="light_table_desc">Legt die Referenz über die Leinwand, damit du sie durchpausen kannst. Sie wird nie Teil des Werks.</string>
     <string name="lines_dots">Punkte</string>
     <string name="lines_grid">Kariert</string>
     <string name="lines_lined">Liniert</string>
@@ -283,6 +318,10 @@
     <string name="make_taller">Höher</string>
     <string name="make_wider">Breiter</string>
     <string name="making_video">Video wird erstellt… %1$d %%</string>
+    <string name="mask">Maske</string>
+    <string name="mask_desc">Eine Maske verbirgt Teile der Ebene, ohne sie zu löschen, sodass du sie jederzeit zurückholen kannst.</string>
+    <string name="mask_hint">Pinsel verbirgt · Radierer holt zurück</string>
+    <string name="mask_of">Maske von %1$s</string>
     <string name="merge_down">Vereinen</string>
     <string name="more">Mehr</string>
     <string name="more_layers">Mehr Ebenen</string>
@@ -290,12 +329,15 @@
     <string name="move_down">Runter</string>
     <string name="move_to_folder">Nach %1$s verschieben</string>
     <string name="move_up">Hoch</string>
+    <string name="msg_atelier_full">An die Atelierwand passen %1$d Werke. Hänge zuerst eines ab.</string>
     <string name="msg_canvas_change_failed">Leinwand konnte nicht geändert werden (zu wenig Speicher?)</string>
     <string name="msg_export_failed">Export fehlgeschlagen</string>
     <string name="msg_import_failed">Bild konnte nicht importiert werden</string>
     <string name="msg_layer_hidden">„%1$s“ ist ausgeblendet. In Ebenen einblenden, um zu zeichnen.</string>
     <string name="msg_layer_locked">„%1$s“ ist gesperrt. In Ebenen entsperren.</string>
+    <string name="msg_mask_tools">Auf der Maske nur Pinsel oder Radierer. Tippe auf Fertig, um wieder auf der Ebene zu malen.</string>
     <string name="msg_need_one_layer">Eine Leinwand braucht mindestens eine Ebene</string>
+    <string name="msg_need_reference">Öffne zuerst ein Referenzbild.</string>
     <string name="msg_no_layer_below">Keine Ebene darunter zum Vereinen</string>
     <string name="msg_no_memory_open">Nicht genug Speicher, um dieses Werk zu öffnen.</string>
     <string name="msg_no_memory_size">Nicht genug Speicher für %1$d × %2$d. Bitte kleiner wählen.</string>
@@ -303,6 +345,9 @@
     <string name="msg_nothing_selected">Nichts ausgewählt</string>
     <string name="msg_nothing_to_transform">Nichts zu transformieren auf „%1$s“</string>
     <string name="msg_open_failed">Werk konnte nicht geöffnet werden.</string>
+    <string name="msg_project_exported">Projektdatei gespeichert</string>
+    <string name="msg_project_import_failed">Diese Datei konnte nicht als Plume-Projekt geöffnet werden.</string>
+    <string name="msg_project_imported">Projekt zur Galerie hinzugefügt</string>
     <string name="msg_save_failed">Speichern fehlgeschlagen: %1$s</string>
     <string name="msg_saved_to_pictures">In Bilder/Plume gespeichert</string>
     <string name="msg_select_layer">Zuerst eine Ebene wählen</string>
@@ -331,6 +376,7 @@
     <string name="open_gallery">Galerie öffnen</string>
     <string name="open_named">%1$s öffnen</string>
     <string name="options_for">Optionen für %1$s</string>
+    <string name="paint_on_mask">Auf der Maske malen</string>
     <string name="palette">Palette</string>
     <string name="palette_basics">Grundfarben</string>
     <string name="palette_from_reference">Palette aus Referenz</string>
@@ -399,6 +445,7 @@
     <string name="reference_float">Schwebendes Fenster</string>
     <string name="reference_hide">Referenz ausblenden</string>
     <string name="reference_minimize">Minimieren</string>
+    <string name="reference_opacity">Deckkraft der Referenz</string>
     <string name="reference_palette_name">Aus Referenz</string>
     <string name="reference_resize">Fenstergröße ändern</string>
     <string name="reference_restore">Referenzfenster anzeigen</string>
@@ -467,6 +514,7 @@
     <string name="smudge_mode">Verwischen</string>
     <string name="snap_15">In 15°-Schritten einrasten</string>
     <string name="spacing">Abstand</string>
+    <string name="square_cells">Felder quadratisch machen</string>
     <string name="stabilizer">Stabilisator</string>
     <string name="start_custom">Eigene</string>
     <string name="start_from_photo">Mit einem Foto beginnen</string>
@@ -474,8 +522,11 @@
     <string name="start_sketch_ink_color">Skizze, Tusche, Farbe</string>
     <string name="starting_layers">Start-Ebenen</string>
     <string name="state_clipped">beschnitten</string>
+    <string name="state_editing">wird bearbeitet</string>
     <string name="state_hidden">ausgeblendet</string>
     <string name="state_locked">gesperrt</string>
+    <string name="state_off">aus</string>
+    <string name="state_on">an</string>
     <string name="strength">Stärke</string>
     <string name="stroke">Strich</string>
     <string name="stylus_only">Nur S Pen</string>
@@ -489,6 +540,7 @@
     <string name="symmetry">Symmetrie</string>
     <string name="symmetry_and_rulers">Symmetrie und Lineale</string>
     <string name="system_default">Systemsprache</string>
+    <string name="take_down_from_atelier">Aus dem Atelier abhängen</string>
     <string name="text">Text</string>
     <string name="text_note">Der Text kommt auf eine neue Ebene; danach verschieben, skalieren und drehen.</string>
     <string name="text_size">Größe</string>
@@ -519,7 +571,10 @@
     <string name="tool_text">Text</string>
     <string name="tool_transform">Transformieren</string>
     <string name="tool_wand">Zauberstab</string>
+    <string name="trace_fill">Leinwand füllen</string>
+    <string name="trace_fit">Einpassen</string>
     <string name="try_pad_desc">Testfläche: hier zeichnen, um den Pinsel zu testen</string>
+    <string name="turn_off">Ausschalten</string>
     <string name="type_value">Genauen Wert eingeben</string>
     <string name="undo">Rückgängig</string>
     <string name="ungroup">Auflösen (Ebenen behalten)</string>
@@ -529,6 +584,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">%1$s entsperren</string>
     <string name="untitled">Unbenannt</string>
+    <string name="use_mask">Maske verwenden</string>
+    <string name="use_mask_desc">Aus zeigt die ganze Ebene; die Maske bleibt erhalten.</string>
     <string name="width">Breite</string>
     <string name="works_count">Werke: %1$d</string>
 </resources>

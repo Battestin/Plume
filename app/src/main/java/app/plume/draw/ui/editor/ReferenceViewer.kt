@@ -55,6 +55,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -74,6 +84,7 @@ fun ReferenceImage(c: EditorController, bitmap: Bitmap, modifier: Modifier = Mod
     var oy by remember(bitmap) { mutableFloatStateOf(0f) }
     val controller by rememberUpdatedState(c)
     val description = stringResource(R.string.reference_desc)
+    val measurer = rememberTextMeasurer()
     Box(
         modifier
             .clip(RoundedCornerShape(10.dp))
@@ -118,6 +129,44 @@ fun ReferenceImage(c: EditorController, bitmap: Bitmap, modifier: Modifier = Mod
             }) {
                 translate((size.width - w) / 2f, (size.height - h) / 2f) {
                     drawImage(image, dstSize = IntSize(w.roundToInt(), h.roundToInt()))
+                    // The same copy grid as on the canvas, over the matching part of the picture.
+                    val g = if (c.copyGridOn) c.copyGridOnReference() else null
+                    if (g != null) {
+                        val cols = c.copyGridCols.coerceIn(1, 26)
+                        val rows = c.copyGridRows.coerceIn(1, 50)
+                        val left = g.left * s0
+                        val top = g.top * s0
+                        val gw = g.width() * s0
+                        val gh = g.height() * s0
+                        for (pass in 0..1) {
+                            val color = if (pass == 0) Color.White.copy(alpha = 0.6f) else Color(0xCC1E1E1E)
+                            val stroke = (if (pass == 0) 3.dp.toPx() else 1.2.dp.toPx()) / zoom
+                            for (i in 0..cols) {
+                                val x = left + gw * i / cols
+                                drawLine(color, Offset(x, top), Offset(x, top + gh), stroke)
+                            }
+                            for (j in 0..rows) {
+                                val y = top + gh * j / rows
+                                drawLine(color, Offset(left, y), Offset(left + gw, y), stroke)
+                            }
+                        }
+                        if (gw / cols * zoom >= 30.dp.toPx() && gh / rows * zoom >= 20.dp.toPx()) {
+                            val style = TextStyle(
+                                color = Color(0xFF1E1E1E),
+                                fontSize = (10f / zoom).sp,
+                                fontWeight = FontWeight.SemiBold,
+                                shadow = Shadow(Color.White, Offset.Zero, 6f),
+                            )
+                            val pad = 3.dp.toPx() / zoom
+                            for (i in 0 until cols) for (j in 0 until rows) {
+                                drawText(
+                                    measurer, "${'A' + i}${j + 1}",
+                                    topLeft = Offset(left + gw * i / cols + pad, top + gh * j / rows + pad),
+                                    style = style,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -144,6 +193,27 @@ private fun ReferenceHeader(
             )
         }
         IconButton(onClick = onReplace) { Icon(Icons.Outlined.Image, contentDescription = stringResource(R.string.replace_reference)) }
+        // Copying aids: light table and copy grid.
+        Box {
+            var open by remember { mutableStateOf(false) }
+            IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.copy_aids)) }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.light_table)) },
+                    leadingIcon = { if (c.traceOn) Icon(Icons.Filled.Check, contentDescription = null) },
+                    onClick = { open = false; c.setTrace(!c.traceOn) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.copy_grid)) },
+                    leadingIcon = { if (c.copyGridOn) Icon(Icons.Filled.Check, contentDescription = null) },
+                    onClick = { open = false; c.setCopyGrid(!c.copyGridOn) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.copy_aids_settings)) },
+                    onClick = { open = false; c.panel = Panel.ASSIST },
+                )
+            }
+        }
         IconButton(onClick = {
             c.referenceMode = if (split) ReferenceMode.FLOATING else ReferenceMode.SPLIT
         }) {

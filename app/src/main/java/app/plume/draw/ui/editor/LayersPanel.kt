@@ -14,6 +14,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.Gradient
+import androidx.compose.material.icons.outlined.InvertColors
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -115,6 +134,9 @@ fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptySet<Long>()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    var dragId by remember { mutableStateOf<Long?>(null) }
+    var dragDy by remember { mutableFloatStateOf(0f) }
     val haptic = rememberHaptic()
     val scheme = MaterialTheme.colorScheme
 
@@ -172,21 +194,82 @@ fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
                     if (folder == null || !folder.collapsed) add(layer)
                 }
             }
+            // Drag to reorder: where would the dragged row land, and on which side of that row?
+            fun dropTarget(): Pair<Int, Boolean>? {
+                val id = dragId ?: return null
+                val from = rows.indexOfFirst { it is Layer && it.id == id }
+                val info = listState.layoutInfo.visibleItemsInfo
+                val me = info.firstOrNull { it.index == from } ?: return null
+                val center = me.offset + me.size / 2f + dragDy
+                val over = info.firstOrNull { it.index != from && center >= it.offset && center < it.offset + it.size } ?: return null
+                return over.index to (over.index < from)
+            }
+            fun drop() {
+                val id = dragId
+                val target = dropTarget()
+                dragId = null
+                dragDy = 0f
+                if (id == null || target == null) return
+                when (val row = rows.getOrNull(target.first)) {
+                    is Layer -> c.moveLayerNextTo(id, row.id, above = target.second)
+                    is Folder -> c.moveLayerIntoFolder(id, row.id)
+                }
+            }
+            val target = if (dragId != null) dropTarget() else null
+
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
                 contentPadding = PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                items(rows, key = { if (it is Layer) "l${it.id}" else "f${(it as Folder).id}${rows.indexOf(it)}" }) { row ->
+                // A folder can head more than one run of layers, so its key includes the row index.
+                itemsIndexed(rows, key = { i, row -> if (row is Layer) "l${row.id}" else "f${(row as Folder).id}_$i" }) { index, row ->
                     if (row is Folder) {
-                        FolderRow(c, row, selecting) { folderId ->
-                            val inFolder = c.doc.layers.filter { it.folderId == folderId }.map { it.id }.toSet()
-                            selected = if (selected.containsAll(inFolder)) selected - inFolder else selected + inFolder
+                        val dropInside = target?.first == index
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(2.dp, if (dropInside) scheme.primary else Color.Transparent, RoundedCornerShape(12.dp)),
+                        ) {
+                            FolderRow(c, row, selecting) { folderId ->
+                                val inFolder = c.doc.layers.filter { it.folderId == folderId }.map { it.id }.toSet()
+                                selected = if (selected.containsAll(inFolder)) selected - inFolder else selected + inFolder
+                            }
                         }
-                        return@items
+                        return@itemsIndexed
                     }
                     val layer = row as Layer
+                    val dragging = dragId == layer.id
+                    val line = if (target != null && target.first == index) {
+                        if (target.second) DropLine.TOP else DropLine.BOTTOM
+                    } else DropLine.NONE
+                    Box(
+                        Modifier
+                            .zIndex(if (dragging) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (dragging) dragDy else 0f
+                                shadowElevation = if (dragging) 16f else 0f
+                                scaleX = if (dragging) 1.02f else 1f
+                                scaleY = if (dragging) 1.02f else 1f
+                            },
+                    ) {
                     LayerRow(
+                        dropLine = line,
+                        editingMask = c.maskTarget && layer.id == c.doc.activeLayerId,
+                        onMaskTap = {
+                            haptic()
+                            if (layer.id != c.doc.activeLayerId) {
+                                c.setActiveLayer(layer.id)
+                                c.setMaskEditing(true)
+                            } else c.setMaskEditing(!c.maskTarget)
+                        },
+                        onMoveUp = { c.setActiveLayer(layer.id); c.moveLayer(up = true) },
+                        onMoveDown = { c.setActiveLayer(layer.id); c.moveLayer(up = false) },
+                        onDragStart = { haptic(); dragId = layer.id; dragDy = 0f },
+                        onDrag = { dy -> dragDy += dy },
+                        onDragEnd = { drop() },
+                        onDragCancel = { dragId = null; dragDy = 0f },
                         inFolder = layer.folderId != 0L,
                         layer = layer,
                         active = layer.id == c.doc.activeLayerId,
@@ -212,6 +295,7 @@ fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
                             c.commitLayerProps(layer.id, before, before.copy(locked = !before.locked))
                         },
                     )
+                    }
                 }
             }
             HorizontalDivider(color = scheme.outlineVariant)
@@ -369,6 +453,84 @@ private fun BlendMenu(open: Boolean, layer: Layer, onDismiss: () -> Unit, onPick
     }
 }
 
+private enum class DropLine { NONE, TOP, BOTTOM }
+
+/** The grip at the end of a row: drag it up or down to move the layer. */
+@Composable
+private fun DragHandle(label: String, onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit) {
+    val start by rememberUpdatedState(onStart)
+    val move by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
+    val cancel by rememberUpdatedState(onCancel)
+    Box(
+        Modifier
+            .size(36.dp, 48.dp)
+            .semantics { contentDescription = label }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { start() },
+                    onDragEnd = { end() },
+                    onDragCancel = { cancel() },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        move(amount.y)
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.DragHandle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Small picture of a layer's mask: white shows, black hides. Tap to paint on it. */
+@Composable
+private fun MaskChip(layer: Layer, editing: Boolean, onTap: () -> Unit) {
+    val mask = layer.mask ?: return
+    val scheme = MaterialTheme.colorScheme
+    val thumb = remember(layer.id, layer.contentVersion, mask) {
+        val s = 96f / maxOf(mask.width, mask.height)
+        Bitmap.createScaledBitmap(
+            mask,
+            (mask.width * s).roundToInt().coerceAtLeast(1),
+            (mask.height * s).roundToInt().coerceAtLeast(1),
+            true,
+        ).asImageBitmap()
+    }
+    val desc = stringResource(R.string.mask_of, layer.name)
+    val state = stringResource(
+        when {
+            editing -> R.string.state_editing
+            !layer.maskEnabled -> R.string.state_off
+            else -> R.string.state_on
+        },
+    )
+    Box(
+        Modifier
+            .padding(start = 6.dp)
+            .size(44.dp, 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .semantics { contentDescription = desc; stateDescription = state }
+            .clickable(role = Role.Button, onClick = onTap),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(38.dp, 30.dp)
+                .alpha(if (layer.maskEnabled) 1f else 0.4f)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black)
+                .border(if (editing) 2.dp else 1.dp, if (editing) scheme.primary else scheme.outlineVariant, RoundedCornerShape(6.dp)),
+        ) {
+            Image(
+                thumb, contentDescription = null, contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn),
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LayerRow(
@@ -381,6 +543,15 @@ private fun LayerRow(
     onLongPress: () -> Unit,
     onToggleVisible: () -> Unit,
     onToggleLock: () -> Unit,
+    dropLine: DropLine = DropLine.NONE,
+    editingMask: Boolean = false,
+    onMaskTap: () -> Unit = {},
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
+    onDragStart: () -> Unit = {},
+    onDrag: (Float) -> Unit = {},
+    onDragEnd: () -> Unit = {},
+    onDragCancel: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val highlight = if (selecting) checked else active
@@ -400,14 +571,27 @@ private fun LayerRow(
     val lockedWord = stringResource(R.string.state_locked)
     val clippedWord = stringResource(R.string.state_clipped)
     val selectLabel = stringResource(R.string.select_layers)
+    val moveUpLabel = stringResource(R.string.move_up)
+    val moveDownLabel = stringResource(R.string.move_down)
+    val lineColor = scheme.primary
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
+            .drawWithContent {
+                drawContent()
+                // Where a dragged layer will land.
+                val y = if (dropLine == DropLine.TOP) 0f else size.height
+                if (dropLine != DropLine.NONE) drawLine(lineColor, Offset(0f, y), Offset(size.width, y), 3.dp.toPx())
+            }
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .border(1.5.dp, ring, RoundedCornerShape(12.dp))
             .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true },
+                    CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true },
+                )
                 if (selecting) {
                     role = Role.Checkbox
                     toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
@@ -437,6 +621,7 @@ private fun LayerRow(
         ) {
             Image(thumb, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize())
         }
+        MaskChip(layer, editingMask, onMaskTap)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp).alpha(contentAlpha)) {
             Text(layer.name, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -462,6 +647,7 @@ private fun LayerRow(
                     tint = if (layer.visible) scheme.onSurface else scheme.onSurfaceVariant,
                 )
             }
+            DragHandle(stringResource(R.string.drag_to_move, layer.name), onDragStart, onDrag, onDragEnd, onDragCancel)
         }
     }
 }
@@ -514,6 +700,7 @@ private fun ActiveLayerProperties(c: EditorController, layer: Layer, onRename: (
             checked = layer.alphaLocked,
             onChange = { on -> val b = layer.props; c.commitLayerProps(layer.id, b, b.copy(alphaLocked = on)) },
         )
+        MaskSection(c, layer)
         FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             val count = c.doc.layers.size
             val index = c.doc.activeIndex
@@ -527,6 +714,45 @@ private fun ActiveLayerProperties(c: EditorController, layer: Layer, onRename: (
             ActionTile(Icons.Outlined.LayersClear, stringResource(R.string.clear), { c.clearLayer() })
             ActionTile(Icons.Outlined.Delete, stringResource(R.string.delete), { c.deleteLayer() }, enabled = count > 1, destructive = true)
         }
+    }
+}
+
+/** Add, paint on, switch off, invert, apply or delete the active layer's mask. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MaskSection(c: EditorController, layer: Layer) {
+    SectionLabel(stringResource(R.string.mask))
+    if (layer.mask == null) {
+        Text(
+            stringResource(R.string.mask_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        OutlinedButton(onClick = { c.addMask() }, modifier = Modifier.padding(top = 6.dp)) {
+            Icon(Icons.Outlined.Gradient, contentDescription = null)
+            Text(stringResource(if (c.selection != null) R.string.add_mask_from_selection else R.string.add_mask), modifier = Modifier.padding(start = 8.dp))
+        }
+        return
+    }
+    OptionRow(
+        icon = Icons.Outlined.Brush,
+        title = stringResource(R.string.paint_on_mask),
+        description = stringResource(R.string.mask_hint),
+        checked = c.maskTarget,
+        onChange = { c.setMaskEditing(it) },
+    )
+    OptionRow(
+        icon = Icons.Outlined.Visibility,
+        title = stringResource(R.string.use_mask),
+        description = stringResource(R.string.use_mask_desc),
+        checked = layer.maskEnabled,
+        onChange = { c.setMaskEnabled(it) },
+    )
+    FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ActionTile(Icons.Outlined.InvertColors, stringResource(R.string.invert_mask), { c.invertMask() })
+        ActionTile(Icons.Outlined.Check, stringResource(R.string.apply_mask), { c.applyMask() })
+        ActionTile(Icons.Outlined.Delete, stringResource(R.string.delete_mask), { c.deleteMask() }, destructive = true)
     }
 }
 

@@ -3,6 +3,8 @@
     <string name="add">Ajouter</string>
     <string name="add_current_color">Ajouter la couleur actuelle</string>
     <string name="add_layer">Ajouter un calque</string>
+    <string name="add_mask">Ajouter un masque</string>
+    <string name="add_mask_from_selection">Ajouter un masque depuis la sélection</string>
     <string name="add_text">Ajouter du texte</string>
     <string name="adjust">Ajuster</string>
     <string name="adjust_scope_layer">Modifie tout le calque « %1$s ».</string>
@@ -12,6 +14,7 @@
     <string name="all">Tous</string>
     <string name="angle">Angle</string>
     <string name="apply">Appliquer</string>
+    <string name="apply_mask">Appliquer</string>
     <string name="assist_note">Les règles et la symétrie s\'appliquent au pinceau et à la gomme. Désactivez-les ici à tout moment.</string>
     <string name="assist_title">Aides et guides</string>
     <string name="atelier">Atelier</string>
@@ -107,6 +110,11 @@
     <string name="continue_label">Continuer</string>
     <string name="contrast">Contraste</string>
     <string name="copies">Copies</string>
+    <string name="copy_aids">Copier une référence</string>
+    <string name="copy_aids_need_reference">Ouvrez une image de référence pour utiliser la table lumineuse et la grille.</string>
+    <string name="copy_aids_settings">Réglages de copie…</string>
+    <string name="copy_grid">Grille de copie</string>
+    <string name="copy_grid_desc">Les mêmes cases numérotées sur la toile et sur la référence, pour copier case par case.</string>
     <string name="cover_edges">Couvrir les bords</string>
     <string name="create">Créer</string>
     <string name="create_canvas">Créer la toile</string>
@@ -122,11 +130,13 @@
     <string name="delete_artwork_title">Supprimer « %1$s » ?</string>
     <string name="delete_layers_desc">Vous pouvez les récupérer avec Annuler.</string>
     <string name="delete_layers_title">Supprimer les calques sélectionnés (%1$d) ?</string>
+    <string name="delete_mask">Supprimer le masque</string>
     <string name="delete_named">Supprimer %1$s</string>
     <string name="deselect">Désélectionner</string>
     <string name="done">Terminé</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">Faites glisser les coins pour redimensionner</string>
+    <string name="drag_to_move">Faire glisser pour déplacer %1$s</string>
     <string name="drawing_canvas">Toile de dessin</string>
     <string name="duplicate">Dupliquer</string>
     <string name="easel_new_canvas">Chevalet : commencer une nouvelle toile</string>
@@ -134,6 +144,7 @@
     <string name="edit_brush_named">Modifier %1$s</string>
     <string name="edit_vanishing_points">Déplacer les points de fuite</string>
     <string name="edit_vanishing_points_desc">Activé, faites glisser les points orange sur la toile. Désactivez pour dessiner.</string>
+    <string name="editing_mask">Peinture sur le masque</string>
     <string name="erase">Gommer</string>
     <string name="eraser_pixel">Gomme pixels</string>
     <string name="eraser_stroke">Gomme traits</string>
@@ -144,6 +155,7 @@
     <string name="export">Exporter</string>
     <string name="export_jpg">Exporter en JPG</string>
     <string name="export_png">Exporter en PNG</string>
+    <string name="export_project_file">Enregistrer le fichier projet (.plume)</string>
     <string name="export_video">Exporter la vidéo accélérée</string>
     <string name="fewer_layers">Moins de calques</string>
     <string name="file_format">Format de fichier</string>
@@ -174,8 +186,11 @@
     <string name="gradient_to_transparent">Couleur vers transparent</string>
     <string name="gradient_two_colors">Principale vers secondaire</string>
     <string name="grid">Grille</string>
+    <string name="grid_columns">Colonnes</string>
+    <string name="grid_rows">Lignes</string>
     <string name="grid_size">Taille de la grille</string>
     <string name="guides">Guides</string>
+    <string name="hang_in_atelier">Accrocher dans l\'atelier</string>
     <string name="haptics">Retour haptique</string>
     <string name="haptics_desc">Une légère vibration au changement d\'outil ou d\'option.</string>
     <string name="hardness">Dureté</string>
@@ -205,7 +220,11 @@
     <string name="hud_clipping_on">Écrêté sur le calque du dessous</string>
     <string name="hud_color_added">Couleur ajoutée à la palette</string>
     <string name="hud_color_picked">Couleur %1$s choisie</string>
+    <string name="hud_copy_grid_off">Grille de copie désactivée</string>
+    <string name="hud_copy_grid_on">Grille de copie activée</string>
     <string name="hud_deselected">Sélection annulée</string>
+    <string name="hud_editing_layer">Retour à la peinture sur le calque</string>
+    <string name="hud_editing_mask">Peinture sur le masque : le pinceau masque, la gomme fait réapparaître</string>
     <string name="hud_eraser_on">Gomme</string>
     <string name="hud_filled">Rempli</string>
     <string name="hud_folder_created">Dossier créé</string>
@@ -222,6 +241,7 @@
     <string name="hud_layer_hidden">%1$s masqué</string>
     <string name="hud_layer_locked">%1$s verrouillé</string>
     <string name="hud_layer_merged">Fusionné dans %1$s</string>
+    <string name="hud_layer_moved">Calque déplacé</string>
     <string name="hud_layer_moved_down">Descendu</string>
     <string name="hud_layer_moved_up">Monté</string>
     <string name="hud_layer_renamed">Renommé</string>
@@ -231,6 +251,15 @@
     <string name="hud_layers_hidden">Calques masqués : %1$d</string>
     <string name="hud_layers_shown">Calques affichés : %1$d</string>
     <string name="hud_left_folder">Calque sorti du dossier</string>
+    <string name="hud_light_table_off">Table lumineuse désactivée</string>
+    <string name="hud_light_table_on">Table lumineuse activée</string>
+    <string name="hud_mask_added">Masque ajouté : le pinceau masque, la gomme fait réapparaître</string>
+    <string name="hud_mask_applied">Masque appliqué au calque</string>
+    <string name="hud_mask_deleted">Masque supprimé</string>
+    <string name="hud_mask_from_selection">Masque ajouté : seule la sélection reste visible</string>
+    <string name="hud_mask_inverted">Masque inversé</string>
+    <string name="hud_mask_off">Masque désactivé</string>
+    <string name="hud_mask_on">Masque activé</string>
     <string name="hud_moved_to_folder">Calque déplacé dans le dossier</string>
     <string name="hud_opacity">Opacité %1$d %%</string>
     <string name="hud_palette_from_reference">Palette créée depuis la référence</string>
@@ -250,7 +279,10 @@
     <string name="hud_view_flipped">Vue retournée</string>
     <string name="hud_view_unflipped">Vue normale</string>
     <string name="hue">Teinte</string>
+    <string name="hung_in_atelier">Accrochée dans l\'atelier</string>
     <string name="import_image">Importer une image en calque</string>
+    <string name="import_project">Ouvrir un fichier projet (.plume)</string>
+    <string name="invert_mask">Inverser</string>
     <string name="invert_selection">Inverser la sélection</string>
     <string name="italic">Italique</string>
     <string name="keep_one_layer">Gardez au moins un calque : désélectionnez-en un pour supprimer les autres.</string>
@@ -272,6 +304,9 @@
     <string name="layout_and_feedback">Disposition et retour</string>
     <string name="left_handed">Disposition pour gaucher</string>
     <string name="left_handed_desc">Place les curseurs à droite et les panneaux à gauche.</string>
+    <string name="light_table">Table lumineuse</string>
+    <string name="light_table_chip">Table lumineuse · %1$d %%</string>
+    <string name="light_table_desc">Pose la référence sur la toile pour la décalquer. Elle ne fait jamais partie de l\'œuvre.</string>
     <string name="lines_dots">Pointillé</string>
     <string name="lines_grid">Quadrillé</string>
     <string name="lines_lined">Ligné</string>
@@ -283,6 +318,10 @@
     <string name="make_taller">Plus haut</string>
     <string name="make_wider">Plus large</string>
     <string name="making_video">Création de la vidéo… %1$d %%</string>
+    <string name="mask">Masque</string>
+    <string name="mask_desc">Un masque cache des parties du calque sans les effacer : vous pouvez toujours les faire réapparaître.</string>
+    <string name="mask_hint">Le pinceau masque · la gomme fait réapparaître</string>
+    <string name="mask_of">Masque de %1$s</string>
     <string name="merge_down">Fusionner</string>
     <string name="more">Plus</string>
     <string name="more_layers">Plus de calques</string>
@@ -290,12 +329,15 @@
     <string name="move_down">Descendre</string>
     <string name="move_to_folder">Déplacer vers %1$s</string>
     <string name="move_up">Monter</string>
+    <string name="msg_atelier_full">Le mur de l\'atelier accueille %1$d œuvres. Décrochez-en une d\'abord.</string>
     <string name="msg_canvas_change_failed">Impossible de modifier la toile (mémoire insuffisante ?)</string>
     <string name="msg_export_failed">Échec de l\'export</string>
     <string name="msg_import_failed">Impossible d\'importer cette image</string>
     <string name="msg_layer_hidden">« %1$s » est masqué. Affichez-le dans Calques pour dessiner.</string>
     <string name="msg_layer_locked">« %1$s » est verrouillé. Déverrouillez-le dans Calques.</string>
+    <string name="msg_mask_tools">Sur le masque, utilisez le pinceau ou la gomme. Touchez Terminé pour revenir au calque.</string>
     <string name="msg_need_one_layer">La toile doit garder au moins un calque</string>
+    <string name="msg_need_reference">Ouvrez d\'abord une image de référence.</string>
     <string name="msg_no_layer_below">Aucun calque en dessous pour fusionner</string>
     <string name="msg_no_memory_open">Mémoire insuffisante pour ouvrir cette œuvre.</string>
     <string name="msg_no_memory_size">Mémoire insuffisante pour une toile de %1$d × %2$d. Essayez plus petit.</string>
@@ -303,6 +345,9 @@
     <string name="msg_nothing_selected">Rien n\'est sélectionné</string>
     <string name="msg_nothing_to_transform">Rien à transformer sur « %1$s »</string>
     <string name="msg_open_failed">Impossible d\'ouvrir cette œuvre.</string>
+    <string name="msg_project_exported">Fichier projet enregistré</string>
+    <string name="msg_project_import_failed">Ce fichier n\'a pas pu être ouvert comme projet Plume.</string>
+    <string name="msg_project_imported">Projet ajouté à la galerie</string>
     <string name="msg_save_failed">Échec de l\'enregistrement : %1$s</string>
     <string name="msg_saved_to_pictures">Enregistré dans Images/Plume</string>
     <string name="msg_select_layer">Choisissez d\'abord un calque</string>
@@ -331,6 +376,7 @@
     <string name="open_gallery">Ouvrir la galerie</string>
     <string name="open_named">Ouvrir %1$s</string>
     <string name="options_for">Options de %1$s</string>
+    <string name="paint_on_mask">Peindre sur le masque</string>
     <string name="palette">Palette</string>
     <string name="palette_basics">Essentiels</string>
     <string name="palette_from_reference">Palette depuis la référence</string>
@@ -399,6 +445,7 @@
     <string name="reference_float">Fenêtre flottante</string>
     <string name="reference_hide">Masquer la référence</string>
     <string name="reference_minimize">Réduire</string>
+    <string name="reference_opacity">Opacité de la référence</string>
     <string name="reference_palette_name">Depuis la référence</string>
     <string name="reference_resize">Redimensionner la fenêtre</string>
     <string name="reference_restore">Afficher la fenêtre de référence</string>
@@ -467,6 +514,7 @@
     <string name="smudge_mode">Estomper</string>
     <string name="snap_15">Aimanter par pas de 15°</string>
     <string name="spacing">Espacement</string>
+    <string name="square_cells">Rendre les cases carrées</string>
     <string name="stabilizer">Stabilisateur</string>
     <string name="start_custom">Personnalisé</string>
     <string name="start_from_photo">Partir d\'une photo</string>
@@ -474,8 +522,11 @@
     <string name="start_sketch_ink_color">Esquisse, encrage, couleur</string>
     <string name="starting_layers">Calques de départ</string>
     <string name="state_clipped">écrêté</string>
+    <string name="state_editing">en cours de modification</string>
     <string name="state_hidden">masqué</string>
     <string name="state_locked">verrouillé</string>
+    <string name="state_off">désactivé</string>
+    <string name="state_on">activé</string>
     <string name="strength">Intensité</string>
     <string name="stroke">Trait</string>
     <string name="stylus_only">S Pen uniquement</string>
@@ -489,6 +540,7 @@
     <string name="symmetry">Symétrie</string>
     <string name="symmetry_and_rulers">Symétrie et règles</string>
     <string name="system_default">Langue du système</string>
+    <string name="take_down_from_atelier">Décrocher de l\'atelier</string>
     <string name="text">Texte</string>
     <string name="text_note">Le texte est placé sur un nouveau calque ; vous pouvez ensuite le déplacer, le redimensionner et le pivoter.</string>
     <string name="text_size">Taille</string>
@@ -519,7 +571,10 @@
     <string name="tool_text">Texte</string>
     <string name="tool_transform">Transformer</string>
     <string name="tool_wand">Baguette magique</string>
+    <string name="trace_fill">Remplir la toile</string>
+    <string name="trace_fit">Ajuster</string>
     <string name="try_pad_desc">Zone d\'essai : dessinez ici pour tester le pinceau</string>
+    <string name="turn_off">Désactiver</string>
     <string name="type_value">Saisir une valeur exacte</string>
     <string name="undo">Annuler</string>
     <string name="ungroup">Dissocier (garder les calques)</string>
@@ -529,6 +584,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">Déverrouiller %1$s</string>
     <string name="untitled">Sans titre</string>
+    <string name="use_mask">Utiliser le masque</string>
+    <string name="use_mask_desc">Désactivé, le calque entier s\'affiche ; le masque est conservé.</string>
     <string name="width">Largeur</string>
     <string name="works_count">Œuvres : %1$d</string>
 </resources>

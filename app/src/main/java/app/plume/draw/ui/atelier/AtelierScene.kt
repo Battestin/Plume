@@ -147,11 +147,14 @@ class SceneLayout(val w: Float, val h: Float) {
     }
 }
 
-private fun poly(vararg p: Offset) = Path().apply {
+/** A closed polygon. (Offset is a value class, so it cannot be a vararg.) */
+private fun polyOf(p: List<Offset>) = Path().apply {
     moveTo(p[0].x, p[0].y)
     for (i in 1 until p.size) lineTo(p[i].x, p[i].y)
     close()
 }
+
+private fun poly(a: Offset, b: Offset, c: Offset, d: Offset) = polyOf(listOf(a, b, c, d))
 
 /** Floor boards in perspective, built once per size. */
 class FloorBoards(val paths: List<Path>, val tones: List<Float>)
@@ -185,7 +188,7 @@ fun buildHerringbone(L: SceneLayout): FloorBoards {
             if (c.all { it.second > zFar } || c.all { it.second < zNear }) continue
             if (c.all { it.first > xMax } || c.all { it.first < -xMax }) continue
             val pts = c.map { (x, z) -> L.project(x, z.coerceIn(zNear * 0.6f, zFar * 1.6f)) }
-            paths.add(poly(*pts.toTypedArray()))
+            paths.add(polyOf(pts))
             tones.add(rnd.nextFloat())
         }
     }
@@ -296,13 +299,13 @@ private fun DrawScope.drawLight(p: AtelierPalette, L: SceneLayout) {
             for (r in 0 until rows) {
                 val t0 = kick + (rectTop - kick) * r / rows + 0.01f
                 val t1 = kick + (rectTop - kick) * (r + 1) / rows - 0.01f
-                val pts = arrayOf(
+                val pts = listOf(
                     L.project(px0 + t0 * slide, zw - t0 * depth),
                     L.project(px1 + t0 * slide, zw - t0 * depth),
                     L.project(px1 + t1 * slide, zw - t1 * depth),
                     L.project(px0 + t1 * slide, zw - t1 * depth),
                 )
-                drawPath(poly(*pts), p.sunPatch)
+                drawPath(polyOf(pts), p.sunPatch)
             }
         }
     }

@@ -11,13 +11,26 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 ## Publish
 
 1. **Releases › Draft a new release**.
-2. **Choose a tag**: type the new tag (for example `v0.4.0`) and pick **Create new tag on publish**.
+2. **Choose a tag**: type the new tag (for example `v0.4.1`) and pick **Create new tag on publish**.
 3. **Target**: `main` (or the exact commit for an older version).
-4. **Release title**: `Plume v0.4.0`.
+4. **Release title**: `Plume v0.4.1`.
 5. Paste the notes, then **Publish release**.
-6. Wait about 5–10 minutes: `plume-v0.4.0.apk` appears under **Assets**.
+6. Wait about 5–10 minutes: `plume-v0.4.1.apk` appears under **Assets**.
 
 ## Release notes
+
+### v0.4.1
+
+**Fixed**
+- v0.4.0 did not build (four compile errors: the wide-color constant, a drawing helper, and two size checks on the new canvas screen).
+
+**New**
+- Light table: lay the reference over the canvas, at the opacity you choose, and trace it. It is never saved into the artwork.
+- Copy grid: the same labeled grid (A1, B2…) on the canvas and on the reference, to copy one square at a time.
+- Drag layers by their handle to reorder them; drop on a folder to put a layer inside it.
+- Layer masks: hide parts of a layer without erasing them. On the mask the brush hides and the eraser brings back. Invert, switch off, apply or delete a mask; add one from a selection.
+- Project files: save a whole artwork (layers, masks, folders, reference) as a .plume file to Drive or Files, and open it again later.
+- Choose which works hang in the atelier (up to three) from each work's menu in the gallery.
 
 ### v0.4.0
 

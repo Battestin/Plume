@@ -3,6 +3,12 @@ package app.plume.draw.ui.gallery
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.FileOpen
+import app.plume.draw.ATELIER_WALL
+import app.plume.draw.AppSettings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -134,14 +140,27 @@ fun GalleryScreen(vm: AppViewModel) {
     val reduceMotion = rememberReduceMotion()
     val portrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
 
+    // Project files (.plume): the system file picker chooses where; no storage permission needed.
+    var exportingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val id = exportingId
+        exportingId = null
+        if (uri != null && id != null) vm.exportProjectFile(id, uri)
+    }
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importProjectFile(uri)
+    }
+    val onImport = { importFile.launch(arrayOf("*/*")) }
+
     val msg = vm.galleryMessage?.text()
     LaunchedEffect(vm.galleryMessage) {
         if (msg != null) { snackbar.showSnackbar(msg); vm.galleryMessage = null }
     }
     BackHandler(enabled = view == HomeView.GALLERY && !showNew) { view = HomeView.ATELIER }
 
-    // The three latest works hang in the atelier.
-    val recent = vm.projects.take(3)
+    // The works chosen for the wall hang first; empty spots show the latest works.
+    val picks = AppSettings.atelierPicks.mapNotNull { id -> vm.projects.firstOrNull { it.id == id } }
+    val recent = (picks + vm.projects.filter { it !in picks }).take(ATELIER_WALL)
     val recentKey = recent.map { it.id to it.modified }
     val works by produceState(emptyList<ImageBitmap?>(), recentKey, vm.thumbsVersion) {
         value = withContext(Dispatchers.IO) {
@@ -184,6 +203,12 @@ fun GalleryScreen(vm: AppViewModel) {
                     onRename = { renaming = it },
                     onShare = { sharing = it },
                     onDelete = { deleting = it },
+                    onExportFile = { info ->
+                        exportingId = info.id
+                        val safe = info.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "artwork" }
+                        exportFile.launch("$safe.plume")
+                    },
+                    onImport = onImport,
                 )
             }
         }
@@ -351,6 +376,8 @@ private fun GalleryWall(
     onRename: (ProjectInfo) -> Unit,
     onShare: (ProjectInfo) -> Unit,
     onDelete: (ProjectInfo) -> Unit,
+    onExportFile: (ProjectInfo) -> Unit,
+    onImport: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().drawBehind { drawGalleryWall(p) }) {
         Row(
@@ -367,6 +394,7 @@ private fun GalleryWall(
                 )
                 Text(stringResource(R.string.works_count, vm.projects.size), fontFamily = FontFamily.Serif, fontSize = 14.sp, color = p.inkSoft)
             }
+            IconButton(onClick = onImport) { Icon(Icons.Outlined.FileOpen, stringResource(R.string.import_project), tint = p.ink) }
             FilledTonalButton(onClick = onNew) {
                 Icon(PlumeIcons.Easel, contentDescription = null)
                 Text(stringResource(R.string.new_canvas), modifier = Modifier.padding(start = 8.dp))
@@ -374,7 +402,7 @@ private fun GalleryWall(
             IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings), tint = p.ink) }
         }
         if (vm.projects.isEmpty() && !vm.loading) {
-            EmptyStudio(p, onNew)
+            EmptyStudio(p, onNew, onImport)
         } else {
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Adaptive(220.dp),
@@ -388,6 +416,9 @@ private fun GalleryWall(
                         p = p,
                         info = info,
                         thumbsVersion = vm.thumbsVersion,
+                        hung = info.id in AppSettings.atelierPicks,
+                        onToggleHung = { vm.toggleAtelierPick(info.id) },
+                        onExportFile = { onExportFile(info) },
                         onOpen = { vm.open(info.id) },
                         onRename = { onRename(info) },
                         onExport = { vm.exportProject(info.id, it) },
@@ -409,6 +440,9 @@ private fun FramedWork(
     p: AtelierPalette,
     info: ProjectInfo,
     thumbsVersion: Int,
+    hung: Boolean,
+    onToggleHung: () -> Unit,
+    onExportFile: () -> Unit,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onExport: (ProjectIO.ImageFormat) -> Unit,
@@ -461,6 +495,13 @@ private fun FramedWork(
             modifier = Modifier.padding(top = 14.dp).widthIn(max = 260.dp),
         ) {
             Row(Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (hung) {
+                    // A small brass pin: this work hangs in the atelier.
+                    Icon(
+                        Icons.Filled.PushPin, contentDescription = stringResource(R.string.hung_in_atelier),
+                        tint = p.brassDark, modifier = Modifier.padding(end = 6.dp).size(16.dp),
+                    )
+                }
                 Column(Modifier.weight(1f, fill = false).padding(vertical = 6.dp)) {
                     Text(info.name, fontFamily = FontFamily.Serif, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = p.ink)
                     Text(
@@ -475,9 +516,14 @@ private fun FramedWork(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.open)) }, onClick = { menu = false; onOpen() })
                         DropdownMenuItem(text = { Text(stringResource(R.string.share_to_social)) }, onClick = { menu = false; onShare() })
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (hung) R.string.take_down_from_atelier else R.string.hang_in_atelier)) },
+                            onClick = { menu = false; onToggleHung() },
+                        )
                         DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; onRename() })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_png)) }, onClick = { menu = false; onExport(ProjectIO.ImageFormat.PNG) })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_jpg)) }, onClick = { menu = false; onExport(ProjectIO.ImageFormat.JPG) })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.export_project_file)) }, onClick = { menu = false; onExportFile() })
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
                             onClick = { menu = false; onDelete() },
@@ -511,7 +557,7 @@ private fun SmallEasel(p: AtelierPalette, modifier: Modifier) {
 }
 
 @Composable
-private fun EmptyStudio(p: AtelierPalette, onNew: () -> Unit) {
+private fun EmptyStudio(p: AtelierPalette, onNew: () -> Unit, onImport: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 40.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -520,5 +566,6 @@ private fun EmptyStudio(p: AtelierPalette, onNew: () -> Unit) {
         Text(stringResource(R.string.no_artworks), fontFamily = FontFamily.Serif, fontSize = 24.sp, color = p.ink, modifier = Modifier.padding(top = 20.dp))
         Text(stringResource(R.string.no_artworks_desc), color = p.inkSoft, modifier = Modifier.padding(top = 8.dp).widthIn(max = 420.dp))
         FilledTonalButton(onClick = onNew, modifier = Modifier.padding(top = 20.dp)) { Text(stringResource(R.string.create_canvas)) }
+        TextButton(onClick = onImport, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(R.string.import_project)) }
     }
 }

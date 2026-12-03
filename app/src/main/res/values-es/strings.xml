@@ -3,6 +3,8 @@
     <string name="add">Añadir</string>
     <string name="add_current_color">Añadir color actual</string>
     <string name="add_layer">Añadir capa</string>
+    <string name="add_mask">Añadir máscara</string>
+    <string name="add_mask_from_selection">Añadir máscara desde la selección</string>
     <string name="add_text">Añadir texto</string>
     <string name="adjust">Ajustar</string>
     <string name="adjust_scope_layer">Cambia toda la capa \"%1$s\".</string>
@@ -12,6 +14,7 @@
     <string name="all">Todos</string>
     <string name="angle">Ángulo</string>
     <string name="apply">Aplicar</string>
+    <string name="apply_mask">Aplicar</string>
     <string name="assist_note">Las reglas y la simetría se aplican al pincel y al borrador. Desactívalas aquí cuando quieras.</string>
     <string name="assist_title">Ayudas y guías</string>
     <string name="atelier">Taller</string>
@@ -107,6 +110,11 @@
     <string name="continue_label">Continuar</string>
     <string name="contrast">Contraste</string>
     <string name="copies">Copias</string>
+    <string name="copy_aids">Copiar de una referencia</string>
+    <string name="copy_aids_need_reference">Abre una imagen de referencia para usar la mesa de luz y la cuadrícula sobre ella.</string>
+    <string name="copy_aids_settings">Ajustes de copia…</string>
+    <string name="copy_grid">Cuadrícula de copia</string>
+    <string name="copy_grid_desc">Los mismos cuadrados numerados en el lienzo y en la referencia, para copiar un cuadrado cada vez.</string>
     <string name="cover_edges">Cubrir bordes</string>
     <string name="create">Crear</string>
     <string name="create_canvas">Crear lienzo</string>
@@ -122,11 +130,13 @@
     <string name="delete_artwork_title">¿Eliminar \"%1$s\"?</string>
     <string name="delete_layers_desc">Puedes recuperarlas con Deshacer.</string>
     <string name="delete_layers_title">¿Eliminar las capas seleccionadas (%1$d)?</string>
+    <string name="delete_mask">Eliminar máscara</string>
     <string name="delete_named">Eliminar %1$s</string>
     <string name="deselect">Deseleccionar</string>
     <string name="done">Listo</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">Arrastra las esquinas para cambiar el tamaño</string>
+    <string name="drag_to_move">Arrastra para mover %1$s</string>
     <string name="drawing_canvas">Lienzo de dibujo</string>
     <string name="duplicate">Duplicar</string>
     <string name="easel_new_canvas">Caballete: empezar un lienzo nuevo</string>
@@ -134,6 +144,7 @@
     <string name="edit_brush_named">Editar %1$s</string>
     <string name="edit_vanishing_points">Mover puntos de fuga</string>
     <string name="edit_vanishing_points_desc">Activado, arrastra los puntos naranjas en el lienzo. Desactívalo para dibujar.</string>
+    <string name="editing_mask">Pintando en la máscara</string>
     <string name="erase">Borrar</string>
     <string name="eraser_pixel">Borrador de píxeles</string>
     <string name="eraser_stroke">Borrador de trazos</string>
@@ -144,6 +155,7 @@
     <string name="export">Exportar</string>
     <string name="export_jpg">Exportar JPG</string>
     <string name="export_png">Exportar PNG</string>
+    <string name="export_project_file">Guardar archivo del proyecto (.plume)</string>
     <string name="export_video">Exportar vídeo del proceso</string>
     <string name="fewer_layers">Menos capas</string>
     <string name="file_format">Formato de archivo</string>
@@ -174,8 +186,11 @@
     <string name="gradient_to_transparent">Color a transparente</string>
     <string name="gradient_two_colors">Principal a secundario</string>
     <string name="grid">Cuadrícula</string>
+    <string name="grid_columns">Columnas</string>
+    <string name="grid_rows">Filas</string>
     <string name="grid_size">Tamaño de cuadrícula</string>
     <string name="guides">Guías</string>
+    <string name="hang_in_atelier">Colgar en el taller</string>
     <string name="haptics">Respuesta háptica</string>
     <string name="haptics_desc">Un toque leve al cambiar herramientas u opciones.</string>
     <string name="hardness">Dureza</string>
@@ -205,7 +220,11 @@
     <string name="hud_clipping_on">Recortada a la capa inferior</string>
     <string name="hud_color_added">Color añadido a la paleta</string>
     <string name="hud_color_picked">Color %1$s elegido</string>
+    <string name="hud_copy_grid_off">Cuadrícula de copia desactivada</string>
+    <string name="hud_copy_grid_on">Cuadrícula de copia activada</string>
     <string name="hud_deselected">Selección quitada</string>
+    <string name="hud_editing_layer">Pintando de nuevo en la capa</string>
+    <string name="hud_editing_mask">Pintando en la máscara: el pincel oculta, el borrador recupera</string>
     <string name="hud_eraser_on">Borrador</string>
     <string name="hud_filled">Rellenado</string>
     <string name="hud_folder_created">Carpeta creada</string>
@@ -222,6 +241,7 @@
     <string name="hud_layer_hidden">%1$s oculta</string>
     <string name="hud_layer_locked">%1$s bloqueada</string>
     <string name="hud_layer_merged">Combinada con %1$s</string>
+    <string name="hud_layer_moved">Capa movida</string>
     <string name="hud_layer_moved_down">Movida abajo</string>
     <string name="hud_layer_moved_up">Movida arriba</string>
     <string name="hud_layer_renamed">Renombrada</string>
@@ -231,6 +251,15 @@
     <string name="hud_layers_hidden">Capas ocultas: %1$d</string>
     <string name="hud_layers_shown">Capas visibles: %1$d</string>
     <string name="hud_left_folder">Capa sacada de la carpeta</string>
+    <string name="hud_light_table_off">Mesa de luz desactivada</string>
+    <string name="hud_light_table_on">Mesa de luz activada</string>
+    <string name="hud_mask_added">Máscara añadida: el pincel oculta, el borrador recupera</string>
+    <string name="hud_mask_applied">Máscara aplicada a la capa</string>
+    <string name="hud_mask_deleted">Máscara eliminada</string>
+    <string name="hud_mask_from_selection">Máscara añadida: solo se ve la selección</string>
+    <string name="hud_mask_inverted">Máscara invertida</string>
+    <string name="hud_mask_off">Máscara desactivada</string>
+    <string name="hud_mask_on">Máscara activada</string>
     <string name="hud_moved_to_folder">Capa movida a la carpeta</string>
     <string name="hud_opacity">Opacidad %1$d%%</string>
     <string name="hud_palette_from_reference">Paleta creada desde la referencia</string>
@@ -250,7 +279,10 @@
     <string name="hud_view_flipped">Vista volteada</string>
     <string name="hud_view_unflipped">Vista normal</string>
     <string name="hue">Tono</string>
+    <string name="hung_in_atelier">Colgada en el taller</string>
     <string name="import_image">Importar imagen como capa</string>
+    <string name="import_project">Abrir archivo de proyecto (.plume)</string>
+    <string name="invert_mask">Invertir</string>
     <string name="invert_selection">Invertir selección</string>
     <string name="italic">Cursiva</string>
     <string name="keep_one_layer">Conserva al menos una capa: desmarca una para eliminar el resto.</string>
@@ -272,6 +304,9 @@
     <string name="layout_and_feedback">Diseño y respuesta</string>
     <string name="left_handed">Diseño para zurdos</string>
     <string name="left_handed_desc">Mueve los deslizadores a la derecha y los paneles a la izquierda.</string>
+    <string name="light_table">Mesa de luz</string>
+    <string name="light_table_chip">Mesa de luz · %1$d%%</string>
+    <string name="light_table_desc">Coloca la referencia sobre el lienzo para que puedas calcarla. Nunca forma parte de la obra.</string>
     <string name="lines_dots">Puntos</string>
     <string name="lines_grid">Cuadrícula</string>
     <string name="lines_lined">Rayado</string>
@@ -283,6 +318,10 @@
     <string name="make_taller">Más alto</string>
     <string name="make_wider">Más ancho</string>
     <string name="making_video">Creando vídeo… %1$d%%</string>
+    <string name="mask">Máscara</string>
+    <string name="mask_desc">Una máscara oculta partes de la capa sin borrarlas, así siempre puedes recuperarlas.</string>
+    <string name="mask_hint">El pincel oculta · el borrador recupera</string>
+    <string name="mask_of">Máscara de %1$s</string>
     <string name="merge_down">Combinar</string>
     <string name="more">Más</string>
     <string name="more_layers">Más capas</string>
@@ -290,12 +329,15 @@
     <string name="move_down">Bajar</string>
     <string name="move_to_folder">Mover a %1$s</string>
     <string name="move_up">Subir</string>
+    <string name="msg_atelier_full">La pared del taller admite %1$d obras. Descuelga una primero.</string>
     <string name="msg_canvas_change_failed">No se pudo cambiar el lienzo (¿poca memoria?)</string>
     <string name="msg_export_failed">Error al exportar</string>
     <string name="msg_import_failed">No se pudo importar esa imagen</string>
     <string name="msg_layer_hidden">\"%1$s\" está oculta. Muéstrala en Capas para dibujar.</string>
     <string name="msg_layer_locked">\"%1$s\" está bloqueada. Desbloquéala en Capas.</string>
+    <string name="msg_mask_tools">En la máscara, usa el pincel o el borrador. Toca Listo para volver a pintar en la capa.</string>
     <string name="msg_need_one_layer">El lienzo necesita al menos una capa</string>
+    <string name="msg_need_reference">Abre primero una imagen de referencia.</string>
     <string name="msg_no_layer_below">No hay capa debajo para combinar</string>
     <string name="msg_no_memory_open">No hay memoria suficiente para abrir esta obra.</string>
     <string name="msg_no_memory_size">No hay memoria para un lienzo de %1$d × %2$d. Prueba un tamaño menor.</string>
@@ -303,6 +345,9 @@
     <string name="msg_nothing_selected">No hay nada seleccionado</string>
     <string name="msg_nothing_to_transform">Nada que transformar en \"%1$s\"</string>
     <string name="msg_open_failed">No se pudo abrir esta obra.</string>
+    <string name="msg_project_exported">Archivo del proyecto guardado</string>
+    <string name="msg_project_import_failed">No se pudo abrir este archivo como proyecto de Plume.</string>
+    <string name="msg_project_imported">Proyecto añadido a la galería</string>
     <string name="msg_save_failed">Error al guardar: %1$s</string>
     <string name="msg_saved_to_pictures">Guardado en Imágenes/Plume</string>
     <string name="msg_select_layer">Elige una capa primero</string>
@@ -331,6 +376,7 @@
     <string name="open_gallery">Abrir la galería</string>
     <string name="open_named">Abrir %1$s</string>
     <string name="options_for">Opciones de %1$s</string>
+    <string name="paint_on_mask">Pintar en la máscara</string>
     <string name="palette">Paleta</string>
     <string name="palette_basics">Básicos</string>
     <string name="palette_from_reference">Paleta de la referencia</string>
@@ -399,6 +445,7 @@
     <string name="reference_float">Ventana flotante</string>
     <string name="reference_hide">Ocultar referencia</string>
     <string name="reference_minimize">Minimizar</string>
+    <string name="reference_opacity">Opacidad de la referencia</string>
     <string name="reference_palette_name">De la referencia</string>
     <string name="reference_resize">Cambiar tamaño de la ventana</string>
     <string name="reference_restore">Mostrar ventana de referencia</string>
@@ -467,6 +514,7 @@
     <string name="smudge_mode">Difuminar</string>
     <string name="snap_15">Ajustar cada 15°</string>
     <string name="spacing">Espaciado</string>
+    <string name="square_cells">Hacer las casillas cuadradas</string>
     <string name="stabilizer">Estabilizador</string>
     <string name="start_custom">Personalizado</string>
     <string name="start_from_photo">Empezar desde una foto</string>
@@ -474,8 +522,11 @@
     <string name="start_sketch_ink_color">Boceto, tinta, color</string>
     <string name="starting_layers">Capas iniciales</string>
     <string name="state_clipped">recortada</string>
+    <string name="state_editing">en edición</string>
     <string name="state_hidden">oculta</string>
     <string name="state_locked">bloqueada</string>
+    <string name="state_off">desactivada</string>
+    <string name="state_on">activada</string>
     <string name="strength">Intensidad</string>
     <string name="stroke">Trazo</string>
     <string name="stylus_only">Solo S Pen</string>
@@ -489,6 +540,7 @@
     <string name="symmetry">Simetría</string>
     <string name="symmetry_and_rulers">Simetría y reglas</string>
     <string name="system_default">Predeterminado del sistema</string>
+    <string name="take_down_from_atelier">Descolgar del taller</string>
     <string name="text">Texto</string>
     <string name="text_note">El texto va en una capa nueva; luego puedes moverlo, escalarlo y girarlo.</string>
     <string name="text_size">Tamaño</string>
@@ -519,7 +571,10 @@
     <string name="tool_text">Texto</string>
     <string name="tool_transform">Transformar</string>
     <string name="tool_wand">Varita mágica</string>
+    <string name="trace_fill">Llenar el lienzo</string>
+    <string name="trace_fit">Ajustar dentro</string>
     <string name="try_pad_desc">Área de prueba: dibuja aquí para probar el pincel</string>
+    <string name="turn_off">Desactivar</string>
     <string name="type_value">Escribir valor exacto</string>
     <string name="undo">Deshacer</string>
     <string name="ungroup">Desagrupar (conservar capas)</string>
@@ -529,6 +584,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">Desbloquear %1$s</string>
     <string name="untitled">Sin título</string>
+    <string name="use_mask">Usar máscara</string>
+    <string name="use_mask_desc">Desactivada muestra toda la capa; la máscara se conserva.</string>
     <string name="width">Ancho</string>
     <string name="works_count">Obras: %1$d</string>
 </resources>

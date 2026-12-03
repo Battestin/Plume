@@ -30,6 +30,9 @@ enum class PressureCurve(val labelRes: Int, val gamma: Float) {
     SOFT(R.string.curve_soft, 0.6f), NORMAL(R.string.curve_normal, 1f), FIRM(R.string.curve_firm, 1.6f), CUSTOM(R.string.curve_custom, 1f)
 }
 
+/** How many works hang on the atelier wall. */
+const val ATELIER_WALL = 3
+
 /**
  * Season shown outside the atelier window. FIXED = spring afternoon by day and a warm
  * summer night in dark mode; AUTO follows the date and the hemisphere of the time zone.
@@ -80,6 +83,8 @@ object AppSettings {
     /** Blocks screenshots, screen recording and the recent-apps preview (off by default). */
     var blockScreenshots by mutableStateOf(false); private set
     var seasonMode by mutableStateOf(AtelierSeasonMode.FIXED); private set
+    /** Works chosen to hang in the atelier (project ids, at most [ATELIER_WALL]); empty spots show the latest works. */
+    var atelierPicks by mutableStateOf<List<String>>(emptyList()); private set
     /** True once the S Pen setting was chosen by the user or set automatically. */
     private var stylusDecided = false
 
@@ -99,6 +104,8 @@ object AppSettings {
         gestureTipsShown = prefs.getBoolean("gestureTipsShown", false)
         blockScreenshots = prefs.getBoolean("blockScreenshots", false)
         seasonMode = enumPref("seasonMode", AtelierSeasonMode.FIXED)
+        atelierPicks = (prefs.getString("atelierPicks", "") ?: "").split(',')
+            .filter { it.matches(Regex("[A-Za-z0-9-]{1,64}")) }.distinct().take(ATELIER_WALL)
         stylusDecided = prefs.contains("stylusOnly")
         // On devices with a built-in pen (like the S Pen), only the pen draws by default.
         stylusOnly = if (stylusDecided) prefs.getBoolean("stylusOnly", false) else deviceHasStylus(context)
@@ -141,6 +148,25 @@ object AppSettings {
     fun updateHoldEyedropper(v: Boolean) { holdEyedropper = v; prefs.edit().putBoolean("holdEyedropper", v).apply() }
     fun updateHoldShape(v: Boolean) { holdShape = v; prefs.edit().putBoolean("holdShape", v).apply() }
     fun updateRecordTimelapse(v: Boolean) { recordTimelapse = v; prefs.edit().putBoolean("recordTimelapse", v).apply() }
+    /** Hangs a work in the atelier or takes it down. False when the wall is already full. */
+    fun toggleAtelierPick(id: String): Boolean {
+        val next = when {
+            id in atelierPicks -> atelierPicks - id
+            atelierPicks.size >= ATELIER_WALL -> return false
+            else -> atelierPicks + id
+        }
+        atelierPicks = next
+        prefs.edit().putString("atelierPicks", next.joinToString(",")).apply()
+        return true
+    }
+
+    /** Forgets a deleted work. */
+    fun forgetAtelierPick(id: String) {
+        if (id !in atelierPicks) return
+        atelierPicks = atelierPicks - id
+        prefs.edit().putString("atelierPicks", atelierPicks.joinToString(",")).apply()
+    }
+
     fun updateSeasonMode(v: AtelierSeasonMode) { seasonMode = v; prefs.edit().putString("seasonMode", v.name).apply() }
     fun updateBlockScreenshots(v: Boolean) { blockScreenshots = v; prefs.edit().putBoolean("blockScreenshots", v).apply() }
     fun updateGestureTipsShown(v: Boolean) { gestureTipsShown = v; prefs.edit().putBoolean("gestureTipsShown", v).apply() }

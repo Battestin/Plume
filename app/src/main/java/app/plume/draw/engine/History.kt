@@ -28,6 +28,38 @@ internal fun writeRegion(layer: Layer, r: Rect, pixels: Bitmap) {
     layer.contentVersion++
 }
 
+internal fun writeMaskRegion(layer: Layer, r: Rect, pixels: Bitmap) {
+    val m = layer.mask ?: return
+    Canvas(m).drawBitmap(pixels, r.left.toFloat(), r.top.toFloat(), replacePaint)
+    layer.contentVersion++
+}
+
+/** Pixels changed on a layer's mask (the layer's own pixels are untouched). */
+class MaskPixelEntry(val layerId: Long, val rect: Rect, val before: Bitmap, val after: Bitmap) : HistoryEntry {
+    override val bytes: Long get() = before.byteCount.toLong() + after.byteCount
+    override fun undo(doc: Document, ctx: HistoryContext) { doc.layerById(layerId)?.let { writeMaskRegion(it, rect, before) } }
+    override fun redo(doc: Document, ctx: HistoryContext) { doc.layerById(layerId)?.let { writeMaskRegion(it, rect, after) } }
+}
+
+/** A mask added, removed, or switched on or off. Keeps the mask bitmap itself, not a copy. */
+class MaskEntry(
+    val layerId: Long,
+    val before: Bitmap?,
+    val after: Bitmap?,
+    val enabledBefore: Boolean,
+    val enabledAfter: Boolean,
+) : HistoryEntry {
+    override val bytes: Long get() = if (before === after) 64L else maxOf(before?.byteCount ?: 0, after?.byteCount ?: 0).toLong()
+    private fun set(doc: Document, m: Bitmap?, on: Boolean) {
+        val l = doc.layerById(layerId) ?: return
+        l.mask = m
+        l.maskEnabled = on
+        l.contentVersion++
+    }
+    override fun undo(doc: Document, ctx: HistoryContext) = set(doc, before, enabledBefore)
+    override fun redo(doc: Document, ctx: HistoryContext) = set(doc, after, enabledAfter)
+}
+
 open class PixelEntry(val layerId: Long, val rect: Rect, val before: Bitmap, val after: Bitmap) : HistoryEntry {
     override val bytes: Long get() = before.byteCount.toLong() + after.byteCount
     override fun undo(doc: Document, ctx: HistoryContext) { doc.layerById(layerId)?.let { writeRegion(it, rect, before) } }

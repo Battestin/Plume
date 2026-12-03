@@ -40,6 +40,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.outlined.Grid4x4
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -432,6 +434,48 @@ fun AssistPanel(c: EditorController, modifier: Modifier = Modifier) {
                 RulerMode.LINE -> LabeledSwitch(stringResource(R.string.snap_15), c.snapLineAngle, { c.snapLineAngle = it })
                 RulerMode.PARALLEL -> LabeledSlider(stringResource(R.string.angle), c.rulerAngle, { c.rulerAngle = it }, -90f..90f, "${c.rulerAngle.roundToInt()}°")
                 else -> Unit
+            }
+
+            // Copying from a reference: light table and copy grid.
+            SectionLabel(stringResource(R.string.copy_aids))
+            if (c.reference == null) {
+                Text(
+                    stringResource(R.string.copy_aids_need_reference),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                TextButton(onClick = { c.referencePickRequest++ }) { Text(stringResource(R.string.choose_reference)) }
+            }
+            OptionRow(
+                Icons.Outlined.Layers, stringResource(R.string.light_table), stringResource(R.string.light_table_desc),
+                c.traceOn, { c.setTrace(it) },
+            )
+            if (c.traceOn) {
+                LabeledSlider(
+                    stringResource(R.string.reference_opacity), c.traceOpacity,
+                    { c.traceOpacity = it; c.onInvalidate?.invoke() }, 0.05f..0.95f, "${(c.traceOpacity * 100).roundToInt()}%",
+                )
+                SegmentedChoice(
+                    listOf(false, true), c.traceFill,
+                    { stringResource(if (it) R.string.trace_fill else R.string.trace_fit) },
+                    { c.traceFill = it; c.onInvalidate?.invoke() },
+                )
+            }
+            OptionRow(
+                Icons.Outlined.Grid4x4, stringResource(R.string.copy_grid), stringResource(R.string.copy_grid_desc),
+                c.copyGridOn, { c.setCopyGrid(it) },
+            )
+            if (c.copyGridOn) {
+                LabeledSlider(
+                    stringResource(R.string.grid_columns), c.copyGridCols.toFloat(),
+                    { c.copyGridCols = it.roundToInt(); c.onInvalidate?.invoke() }, 2f..12f, "${c.copyGridCols}", steps = 9,
+                )
+                LabeledSlider(
+                    stringResource(R.string.grid_rows), c.copyGridRows.toFloat(),
+                    { c.copyGridRows = it.roundToInt(); c.onInvalidate?.invoke() }, 2f..24f, "${c.copyGridRows}", steps = 21,
+                )
+                TextButton(onClick = { haptic(); c.squareCopyGridCells() }) { Text(stringResource(R.string.square_cells)) }
             }
 
             SectionLabel(stringResource(R.string.guides))

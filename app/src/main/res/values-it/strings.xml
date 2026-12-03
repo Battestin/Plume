@@ -3,6 +3,8 @@
     <string name="add">Aggiungi</string>
     <string name="add_current_color">Aggiungi colore attuale</string>
     <string name="add_layer">Aggiungi livello</string>
+    <string name="add_mask">Aggiungi maschera</string>
+    <string name="add_mask_from_selection">Aggiungi maschera dalla selezione</string>
     <string name="add_text">Aggiungi testo</string>
     <string name="adjust">Regola</string>
     <string name="adjust_scope_layer">Modifica tutto il livello \"%1$s\".</string>
@@ -12,6 +14,7 @@
     <string name="all">Tutti</string>
     <string name="angle">Angolo</string>
     <string name="apply">Applica</string>
+    <string name="apply_mask">Applica</string>
     <string name="assist_note">Righelli e simmetria valgono per pennello e gomma. Disattivali qui quando vuoi.</string>
     <string name="assist_title">Aiuti e guide</string>
     <string name="atelier">Atelier</string>
@@ -107,6 +110,11 @@
     <string name="continue_label">Continua</string>
     <string name="contrast">Contrasto</string>
     <string name="copies">Copie</string>
+    <string name="copy_aids">Copia da un riferimento</string>
+    <string name="copy_aids_need_reference">Apri un\'immagine di riferimento per usare il tavolo luminoso e la griglia.</string>
+    <string name="copy_aids_settings">Impostazioni copia…</string>
+    <string name="copy_grid">Griglia di copia</string>
+    <string name="copy_grid_desc">Gli stessi quadrati numerati sulla tela e sul riferimento, per copiare un quadrato alla volta.</string>
     <string name="cover_edges">Copri bordi</string>
     <string name="create">Crea</string>
     <string name="create_canvas">Crea tela</string>
@@ -122,11 +130,13 @@
     <string name="delete_artwork_title">Eliminare \"%1$s\"?</string>
     <string name="delete_layers_desc">Puoi recuperarli con Annulla.</string>
     <string name="delete_layers_title">Eliminare i livelli selezionati (%1$d)?</string>
+    <string name="delete_mask">Elimina maschera</string>
     <string name="delete_named">Elimina %1$s</string>
     <string name="deselect">Deseleziona</string>
     <string name="done">Fine</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">Trascina gli angoli per ridimensionare</string>
+    <string name="drag_to_move">Trascina per spostare %1$s</string>
     <string name="drawing_canvas">Tela da disegno</string>
     <string name="duplicate">Duplica</string>
     <string name="easel_new_canvas">Cavalletto: inizia una nuova tela</string>
@@ -134,6 +144,7 @@
     <string name="edit_brush_named">Modifica %1$s</string>
     <string name="edit_vanishing_points">Sposta punti di fuga</string>
     <string name="edit_vanishing_points_desc">Se attivo, trascina i punti arancioni sulla tela. Disattiva per disegnare.</string>
+    <string name="editing_mask">Pittura sulla maschera</string>
     <string name="erase">Cancella</string>
     <string name="eraser_pixel">Gomma pixel</string>
     <string name="eraser_stroke">Gomma tratti</string>
@@ -144,6 +155,7 @@
     <string name="export">Esporta</string>
     <string name="export_jpg">Esporta JPG</string>
     <string name="export_png">Esporta PNG</string>
+    <string name="export_project_file">Salva file del progetto (.plume)</string>
     <string name="export_video">Esporta video time-lapse</string>
     <string name="fewer_layers">Meno livelli</string>
     <string name="file_format">Formato file</string>
@@ -174,8 +186,11 @@
     <string name="gradient_to_transparent">Colore a trasparente</string>
     <string name="gradient_two_colors">Primario a secondario</string>
     <string name="grid">Griglia</string>
+    <string name="grid_columns">Colonne</string>
+    <string name="grid_rows">Righe</string>
     <string name="grid_size">Dimensione griglia</string>
     <string name="guides">Guide</string>
+    <string name="hang_in_atelier">Appendi nell\'atelier</string>
     <string name="haptics">Feedback aptico</string>
     <string name="haptics_desc">Un leggero tocco quando cambi strumento o opzione.</string>
     <string name="hardness">Durezza</string>
@@ -205,7 +220,11 @@
     <string name="hud_clipping_on">Ritagliato sul livello sotto</string>
     <string name="hud_color_added">Colore aggiunto alla tavolozza</string>
     <string name="hud_color_picked">Preso %1$s</string>
+    <string name="hud_copy_grid_off">Griglia di copia disattivata</string>
+    <string name="hud_copy_grid_on">Griglia di copia attiva</string>
     <string name="hud_deselected">Selezione rimossa</string>
+    <string name="hud_editing_layer">Di nuovo pittura sul livello</string>
+    <string name="hud_editing_mask">Pittura sulla maschera: il pennello nasconde, la gomma ripristina</string>
     <string name="hud_eraser_on">Gomma</string>
     <string name="hud_filled">Riempito</string>
     <string name="hud_folder_created">Cartella creata</string>
@@ -222,6 +241,7 @@
     <string name="hud_layer_hidden">%1$s nascosto</string>
     <string name="hud_layer_locked">%1$s bloccato</string>
     <string name="hud_layer_merged">Unito a %1$s</string>
+    <string name="hud_layer_moved">Livello spostato</string>
     <string name="hud_layer_moved_down">Spostato giù</string>
     <string name="hud_layer_moved_up">Spostato su</string>
     <string name="hud_layer_renamed">Rinominato</string>
@@ -231,6 +251,15 @@
     <string name="hud_layers_hidden">Livelli nascosti: %1$d</string>
     <string name="hud_layers_shown">Livelli mostrati: %1$d</string>
     <string name="hud_left_folder">Livello tolto dalla cartella</string>
+    <string name="hud_light_table_off">Tavolo luminoso disattivato</string>
+    <string name="hud_light_table_on">Tavolo luminoso attivo</string>
+    <string name="hud_mask_added">Maschera aggiunta: il pennello nasconde, la gomma ripristina</string>
+    <string name="hud_mask_applied">Maschera applicata al livello</string>
+    <string name="hud_mask_deleted">Maschera eliminata</string>
+    <string name="hud_mask_from_selection">Maschera aggiunta: si vede solo la selezione</string>
+    <string name="hud_mask_inverted">Maschera invertita</string>
+    <string name="hud_mask_off">Maschera disattivata</string>
+    <string name="hud_mask_on">Maschera attiva</string>
     <string name="hud_moved_to_folder">Livello spostato nella cartella</string>
     <string name="hud_opacity">Opacità %1$d%%</string>
     <string name="hud_palette_from_reference">Tavolozza creata dal riferimento</string>
@@ -250,7 +279,10 @@
     <string name="hud_view_flipped">Vista riflessa</string>
     <string name="hud_view_unflipped">Vista normale</string>
     <string name="hue">Tonalità</string>
+    <string name="hung_in_atelier">Appesa nell\'atelier</string>
     <string name="import_image">Importa immagine come livello</string>
+    <string name="import_project">Apri file di progetto (.plume)</string>
+    <string name="invert_mask">Inverti</string>
     <string name="invert_selection">Inverti selezione</string>
     <string name="italic">Corsivo</string>
     <string name="keep_one_layer">Tieni almeno un livello: deselezionane uno per eliminare gli altri.</string>
@@ -272,6 +304,9 @@
     <string name="layout_and_feedback">Layout e feedback</string>
     <string name="left_handed">Layout per mancini</string>
     <string name="left_handed_desc">Sposta i cursori a destra e i pannelli a sinistra.</string>
+    <string name="light_table">Tavolo luminoso</string>
+    <string name="light_table_chip">Tavolo luminoso · %1$d%%</string>
+    <string name="light_table_desc">Sovrappone il riferimento alla tela per ricalcarlo. Non diventa mai parte dell\'opera.</string>
     <string name="lines_dots">A puntini</string>
     <string name="lines_grid">A quadretti</string>
     <string name="lines_lined">A righe</string>
@@ -283,6 +318,10 @@
     <string name="make_taller">Più alta</string>
     <string name="make_wider">Più larga</string>
     <string name="making_video">Creazione video… %1$d%%</string>
+    <string name="mask">Maschera</string>
+    <string name="mask_desc">Una maschera nasconde parti del livello senza cancellarle, così puoi sempre ripristinarle.</string>
+    <string name="mask_hint">Il pennello nasconde · la gomma ripristina</string>
+    <string name="mask_of">Maschera di %1$s</string>
     <string name="merge_down">Unisci</string>
     <string name="more">Altro</string>
     <string name="more_layers">Più livelli</string>
@@ -290,12 +329,15 @@
     <string name="move_down">Giù</string>
     <string name="move_to_folder">Sposta in %1$s</string>
     <string name="move_up">Su</string>
+    <string name="msg_atelier_full">La parete dell\'atelier ospita %1$d opere. Togline prima una.</string>
     <string name="msg_canvas_change_failed">Impossibile modificare la tela (memoria insufficiente?)</string>
     <string name="msg_export_failed">Esportazione non riuscita</string>
     <string name="msg_import_failed">Impossibile importare l\'immagine</string>
     <string name="msg_layer_hidden">\"%1$s\" è nascosto. Mostralo in Livelli per disegnare.</string>
     <string name="msg_layer_locked">\"%1$s\" è bloccato. Sbloccalo in Livelli.</string>
+    <string name="msg_mask_tools">Sulla maschera usa il pennello o la gomma. Tocca Fine per tornare al livello.</string>
     <string name="msg_need_one_layer">La tela deve avere almeno un livello</string>
+    <string name="msg_need_reference">Apri prima un\'immagine di riferimento.</string>
     <string name="msg_no_layer_below">Nessun livello sotto con cui unire</string>
     <string name="msg_no_memory_open">Memoria insufficiente per aprire l\'opera.</string>
     <string name="msg_no_memory_size">Memoria insufficiente per una tela %1$d × %2$d. Prova più piccola.</string>
@@ -303,6 +345,9 @@
     <string name="msg_nothing_selected">Nessuna selezione</string>
     <string name="msg_nothing_to_transform">Niente da trasformare su \"%1$s\"</string>
     <string name="msg_open_failed">Impossibile aprire l\'opera.</string>
+    <string name="msg_project_exported">File del progetto salvato</string>
+    <string name="msg_project_import_failed">Questo file non può essere aperto come progetto Plume.</string>
+    <string name="msg_project_imported">Progetto aggiunto alla galleria</string>
     <string name="msg_save_failed">Salvataggio non riuscito: %1$s</string>
     <string name="msg_saved_to_pictures">Salvato in Immagini/Plume</string>
     <string name="msg_select_layer">Seleziona prima un livello</string>
@@ -331,6 +376,7 @@
     <string name="open_gallery">Apri la galleria</string>
     <string name="open_named">Apri %1$s</string>
     <string name="options_for">Opzioni per %1$s</string>
+    <string name="paint_on_mask">Dipingi sulla maschera</string>
     <string name="palette">Tavolozza</string>
     <string name="palette_basics">Base</string>
     <string name="palette_from_reference">Tavolozza dal riferimento</string>
@@ -399,6 +445,7 @@
     <string name="reference_float">Finestra mobile</string>
     <string name="reference_hide">Nascondi riferimento</string>
     <string name="reference_minimize">Riduci</string>
+    <string name="reference_opacity">Opacità del riferimento</string>
     <string name="reference_palette_name">Dal riferimento</string>
     <string name="reference_resize">Ridimensiona finestra</string>
     <string name="reference_restore">Mostra finestra di riferimento</string>
@@ -467,6 +514,7 @@
     <string name="smudge_mode">Sfuma</string>
     <string name="snap_15">Aggancia ogni 15°</string>
     <string name="spacing">Spaziatura</string>
+    <string name="square_cells">Rendi quadrati i riquadri</string>
     <string name="stabilizer">Stabilizzatore</string>
     <string name="start_custom">Personalizzato</string>
     <string name="start_from_photo">Inizia da una foto</string>
@@ -474,8 +522,11 @@
     <string name="start_sketch_ink_color">Schizzo, inchiostro, colore</string>
     <string name="starting_layers">Livelli iniziali</string>
     <string name="state_clipped">ritagliato</string>
+    <string name="state_editing">in modifica</string>
     <string name="state_hidden">nascosto</string>
     <string name="state_locked">bloccato</string>
+    <string name="state_off">disattivata</string>
+    <string name="state_on">attiva</string>
     <string name="strength">Intensità</string>
     <string name="stroke">Tratto</string>
     <string name="stylus_only">Solo S Pen</string>
@@ -489,6 +540,7 @@
     <string name="symmetry">Simmetria</string>
     <string name="symmetry_and_rulers">Simmetria e righelli</string>
     <string name="system_default">Predefinita di sistema</string>
+    <string name="take_down_from_atelier">Togli dall\'atelier</string>
     <string name="text">Testo</string>
     <string name="text_note">Il testo va su un nuovo livello; poi puoi spostarlo, scalarlo e ruotarlo.</string>
     <string name="text_size">Dimensione</string>
@@ -519,7 +571,10 @@
     <string name="tool_text">Testo</string>
     <string name="tool_transform">Trasforma</string>
     <string name="tool_wand">Bacchetta magica</string>
+    <string name="trace_fill">Riempi la tela</string>
+    <string name="trace_fit">Adatta</string>
     <string name="try_pad_desc">Area di prova: disegna qui per provare il pennello</string>
+    <string name="turn_off">Disattiva</string>
     <string name="type_value">Digita un valore esatto</string>
     <string name="undo">Annulla</string>
     <string name="ungroup">Separa (mantieni livelli)</string>
@@ -529,6 +584,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">Sblocca %1$s</string>
     <string name="untitled">Senza titolo</string>
+    <string name="use_mask">Usa maschera</string>
+    <string name="use_mask_desc">Disattivata mostra tutto il livello; la maschera resta.</string>
     <string name="width">Larghezza</string>
     <string name="works_count">Opere: %1$d</string>
 </resources>

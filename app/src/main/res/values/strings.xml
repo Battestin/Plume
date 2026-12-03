@@ -4,6 +4,8 @@
     <string name="add">Add</string>
     <string name="add_current_color">Add current color</string>
     <string name="add_layer">Add layer</string>
+    <string name="add_mask">Add mask</string>
+    <string name="add_mask_from_selection">Add mask from selection</string>
     <string name="add_text">Add text</string>
     <string name="adjust">Adjust</string>
     <string name="adjust_scope_layer">Changes the whole layer \"%1$s\".</string>
@@ -13,6 +15,7 @@
     <string name="all">All</string>
     <string name="angle">Angle</string>
     <string name="apply">Apply</string>
+    <string name="apply_mask">Apply</string>
     <string name="assist_note">Rulers and symmetry apply to the brush and eraser. Turn them off here at any time.</string>
     <string name="assist_title">Helpers and guides</string>
     <string name="atelier">Atelier</string>
@@ -108,6 +111,11 @@
     <string name="continue_label">Continue</string>
     <string name="contrast">Contrast</string>
     <string name="copies">Copies</string>
+    <string name="copy_aids">Copy from a reference</string>
+    <string name="copy_aids_need_reference">Open a reference picture to use the light table and the grid on it.</string>
+    <string name="copy_aids_settings">Copy settings…</string>
+    <string name="copy_grid">Copy grid</string>
+    <string name="copy_grid_desc">The same numbered squares on the canvas and on the reference, to copy one square at a time.</string>
     <string name="cover_edges">Cover edges</string>
     <string name="create">Create</string>
     <string name="create_canvas">Create canvas</string>
@@ -123,11 +131,13 @@
     <string name="delete_artwork_title">Delete \"%1$s\"?</string>
     <string name="delete_layers_desc">You can bring them back with Undo.</string>
     <string name="delete_layers_title">Delete the selected layers (%1$d)?</string>
+    <string name="delete_mask">Delete mask</string>
     <string name="delete_named">Delete %1$s</string>
     <string name="deselect">Deselect</string>
     <string name="done">Done</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">Drag the corners to resize</string>
+    <string name="drag_to_move">Drag to move %1$s</string>
     <string name="drawing_canvas">Drawing canvas</string>
     <string name="duplicate">Duplicate</string>
     <string name="easel_new_canvas">Easel: start a new canvas</string>
@@ -135,6 +145,7 @@
     <string name="edit_brush_named">Edit %1$s</string>
     <string name="edit_vanishing_points">Move vanishing points</string>
     <string name="edit_vanishing_points_desc">While on, drag the orange points on the canvas. Turn off to draw.</string>
+    <string name="editing_mask">Painting on the mask</string>
     <string name="erase">Erase</string>
     <string name="eraser_pixel">Pixel eraser</string>
     <string name="eraser_stroke">Stroke eraser</string>
@@ -145,6 +156,7 @@
     <string name="export">Export</string>
     <string name="export_jpg">Export JPG</string>
     <string name="export_png">Export PNG</string>
+    <string name="export_project_file">Save project file (.plume)</string>
     <string name="export_video">Export time-lapse video</string>
     <string name="fewer_layers">Fewer layers</string>
     <string name="file_format">File format</string>
@@ -175,8 +187,11 @@
     <string name="gradient_to_transparent">Color to transparent</string>
     <string name="gradient_two_colors">Primary to secondary</string>
     <string name="grid">Grid</string>
+    <string name="grid_columns">Columns</string>
+    <string name="grid_rows">Rows</string>
     <string name="grid_size">Grid size</string>
     <string name="guides">Guides</string>
+    <string name="hang_in_atelier">Hang in the atelier</string>
     <string name="haptics">Haptic feedback</string>
     <string name="haptics_desc">A light tick when you switch tools or options.</string>
     <string name="hardness">Hardness</string>
@@ -206,7 +221,11 @@
     <string name="hud_clipping_on">Clipped to the layer below</string>
     <string name="hud_color_added">Color added to palette</string>
     <string name="hud_color_picked">Picked %1$s</string>
+    <string name="hud_copy_grid_off">Copy grid off</string>
+    <string name="hud_copy_grid_on">Copy grid on</string>
     <string name="hud_deselected">Selection cleared</string>
+    <string name="hud_editing_layer">Painting on the layer again</string>
+    <string name="hud_editing_mask">Painting on the mask: the brush hides, the eraser brings back</string>
     <string name="hud_eraser_on">Eraser</string>
     <string name="hud_filled">Filled</string>
     <string name="hud_folder_created">Folder created</string>
@@ -223,6 +242,7 @@
     <string name="hud_layer_hidden">%1$s hidden</string>
     <string name="hud_layer_locked">%1$s locked</string>
     <string name="hud_layer_merged">Merged into %1$s</string>
+    <string name="hud_layer_moved">Layer moved</string>
     <string name="hud_layer_moved_down">Moved down</string>
     <string name="hud_layer_moved_up">Moved up</string>
     <string name="hud_layer_renamed">Renamed</string>
@@ -232,6 +252,15 @@
     <string name="hud_layers_hidden">Layers hidden: %1$d</string>
     <string name="hud_layers_shown">Layers shown: %1$d</string>
     <string name="hud_left_folder">Layer taken out of the folder</string>
+    <string name="hud_light_table_off">Light table off</string>
+    <string name="hud_light_table_on">Light table on</string>
+    <string name="hud_mask_added">Mask added: the brush hides, the eraser brings back</string>
+    <string name="hud_mask_applied">Mask applied to the layer</string>
+    <string name="hud_mask_deleted">Mask deleted</string>
+    <string name="hud_mask_from_selection">Mask added: only the selection shows</string>
+    <string name="hud_mask_inverted">Mask inverted</string>
+    <string name="hud_mask_off">Mask off</string>
+    <string name="hud_mask_on">Mask on</string>
     <string name="hud_moved_to_folder">Layer moved into the folder</string>
     <string name="hud_opacity">Opacity %1$d%%</string>
     <string name="hud_palette_from_reference">Palette made from the reference</string>
@@ -251,7 +280,10 @@
     <string name="hud_view_flipped">View flipped</string>
     <string name="hud_view_unflipped">View back to normal</string>
     <string name="hue">Hue</string>
+    <string name="hung_in_atelier">Hanging in the atelier</string>
     <string name="import_image">Import image as layer</string>
+    <string name="import_project">Open project file (.plume)</string>
+    <string name="invert_mask">Invert</string>
     <string name="invert_selection">Invert selection</string>
     <string name="italic">Italic</string>
     <string name="keep_one_layer">Keep at least one layer: unselect one to delete the rest.</string>
@@ -273,6 +305,9 @@
     <string name="layout_and_feedback">Layout and feedback</string>
     <string name="left_handed">Left-handed layout</string>
     <string name="left_handed_desc">Moves the sliders to the right edge and panels to the left.</string>
+    <string name="light_table">Light table</string>
+    <string name="light_table_chip">Light table · %1$d%%</string>
+    <string name="light_table_desc">Lays the reference over the canvas so you can trace it. It never becomes part of the artwork.</string>
     <string name="lines_dots">Dots</string>
     <string name="lines_grid">Grid</string>
     <string name="lines_lined">Lined</string>
@@ -284,6 +319,10 @@
     <string name="make_taller">Taller</string>
     <string name="make_wider">Wider</string>
     <string name="making_video">Making video… %1$d%%</string>
+    <string name="mask">Mask</string>
+    <string name="mask_desc">A mask hides parts of the layer without erasing them, so you can always bring them back.</string>
+    <string name="mask_hint">Brush hides · eraser brings back</string>
+    <string name="mask_of">Mask of %1$s</string>
     <string name="merge_down">Merge</string>
     <string name="more">More</string>
     <string name="more_layers">More layers</string>
@@ -291,12 +330,15 @@
     <string name="move_down">Down</string>
     <string name="move_to_folder">Move to %1$s</string>
     <string name="move_up">Up</string>
+    <string name="msg_atelier_full">The atelier wall holds %1$d works. Take one down first.</string>
     <string name="msg_canvas_change_failed">The canvas could not be changed (not enough memory?)</string>
     <string name="msg_export_failed">Export failed</string>
     <string name="msg_import_failed">Could not import that image</string>
     <string name="msg_layer_hidden">\"%1$s\" is hidden. Show it in Layers to draw.</string>
     <string name="msg_layer_locked">\"%1$s\" is locked. Unlock it in Layers.</string>
+    <string name="msg_mask_tools">On the mask, use the brush or the eraser. Tap Done to paint on the layer again.</string>
     <string name="msg_need_one_layer">A canvas needs at least one layer</string>
+    <string name="msg_need_reference">Open a reference picture first.</string>
     <string name="msg_no_layer_below">There is no layer below to merge into</string>
     <string name="msg_no_memory_open">Not enough memory to open this artwork.</string>
     <string name="msg_no_memory_size">Not enough memory for a %1$d × %2$d canvas. Try a smaller size.</string>
@@ -304,6 +346,9 @@
     <string name="msg_nothing_selected">Nothing is selected</string>
     <string name="msg_nothing_to_transform">Nothing to transform on \"%1$s\"</string>
     <string name="msg_open_failed">Could not open this artwork.</string>
+    <string name="msg_project_exported">Project file saved</string>
+    <string name="msg_project_import_failed">This file could not be opened as a Plume project.</string>
+    <string name="msg_project_imported">Project added to the gallery</string>
     <string name="msg_save_failed">Saving failed: %1$s</string>
     <string name="msg_saved_to_pictures">Saved to Pictures/Plume</string>
     <string name="msg_select_layer">Select a layer first</string>
@@ -332,6 +377,7 @@
     <string name="open_gallery">Open the gallery</string>
     <string name="open_named">Open %1$s</string>
     <string name="options_for">Options for %1$s</string>
+    <string name="paint_on_mask">Paint on the mask</string>
     <string name="palette">Palette</string>
     <string name="palette_basics">Basics</string>
     <string name="palette_from_reference">Palette from reference</string>
@@ -400,6 +446,7 @@
     <string name="reference_float">Floating window</string>
     <string name="reference_hide">Hide reference</string>
     <string name="reference_minimize">Minimize</string>
+    <string name="reference_opacity">Reference opacity</string>
     <string name="reference_palette_name">From reference</string>
     <string name="reference_resize">Resize reference window</string>
     <string name="reference_restore">Show reference window</string>
@@ -468,6 +515,7 @@
     <string name="smudge_mode">Smudge</string>
     <string name="snap_15">Snap to 15° steps</string>
     <string name="spacing">Spacing</string>
+    <string name="square_cells">Make the squares square</string>
     <string name="stabilizer">Stabilizer</string>
     <string name="start_custom">Custom</string>
     <string name="start_from_photo">Start from a photo</string>
@@ -475,8 +523,11 @@
     <string name="start_sketch_ink_color">Sketch, ink, color</string>
     <string name="starting_layers">Starting layers</string>
     <string name="state_clipped">clipped</string>
+    <string name="state_editing">being edited</string>
     <string name="state_hidden">hidden</string>
     <string name="state_locked">locked</string>
+    <string name="state_off">off</string>
+    <string name="state_on">on</string>
     <string name="strength">Strength</string>
     <string name="stroke">Stroke</string>
     <string name="stylus_only">S Pen only</string>
@@ -490,6 +541,7 @@
     <string name="symmetry">Symmetry</string>
     <string name="symmetry_and_rulers">Symmetry and rulers</string>
     <string name="system_default">System default</string>
+    <string name="take_down_from_atelier">Take down from the atelier</string>
     <string name="text">Text</string>
     <string name="text_note">The text goes on a new layer; then you can move, scale and rotate it.</string>
     <string name="text_size">Size</string>
@@ -520,7 +572,10 @@
     <string name="tool_text">Text</string>
     <string name="tool_transform">Transform</string>
     <string name="tool_wand">Magic wand</string>
+    <string name="trace_fill">Fill the canvas</string>
+    <string name="trace_fit">Fit inside</string>
     <string name="try_pad_desc">Test area: draw here to try the brush</string>
+    <string name="turn_off">Turn off</string>
     <string name="type_value">Type an exact value</string>
     <string name="undo">Undo</string>
     <string name="ungroup">Ungroup (keep layers)</string>
@@ -530,6 +585,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">Unlock %1$s</string>
     <string name="untitled">Untitled</string>
+    <string name="use_mask">Use mask</string>
+    <string name="use_mask_desc">Off shows the whole layer; the mask stays for later.</string>
     <string name="width">Width</string>
     <string name="works_count">Artworks: %1$d</string>
 </resources>

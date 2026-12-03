@@ -1,4 +1,4 @@
-# Plume — drawing app for Android (v0.4)
+# Plume — drawing app for Android (v0.4.1)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 
@@ -24,7 +24,7 @@ This code has not been compiled yet. If the first build shows errors, copy the m
 | Brush studio | Create, duplicate, edit, rename, delete and reset brushes; live stroke preview and a pressure-aware try pad; saved across artworks |
 | Brushes | 14 original presets (pencil, inks, paint, airbrush, textures, pixel); pen pressure on size and opacity; size 1–500 px; opacity, flow, hardness, spacing, scatter; stabilizer 0–10; anti-alias toggle; search and categories |
 | Eraser | Uses any brush tip; the stylus eraser end erases automatically |
-| Layers | Add, duplicate, delete, merge down, clear, rename, reorder; 17 blend modes; opacity; hide/show; lock; lock transparency; clipping to the layer below; folders; select several layers to delete, hide, show or move at once |
+| Layers | Add, duplicate, delete, merge down, clear, rename, reorder; 17 blend modes; opacity; hide/show; lock; lock transparency; clipping to the layer below; folders; drag to reorder; masks (brush hides, eraser reveals); select several layers to delete, hide, show or move at once |
 | Color | Square or hue-ring triangle picker (switch inside the Color panel or in Settings), saturation/brightness square, hue/saturation/brightness sliders, hex input, primary and secondary color with swap, recent colors, palette, eyedropper |
 | Fill | Flood fill with tolerance, current layer or all layers, edge cover; fill or erase a selection |
 | Gradient | Linear, color-to-transparent or primary-to-secondary, respects the selection |
@@ -34,7 +34,8 @@ This code has not been compiled yet. If the first build shows errors, copy the m
 | Canvas | Pinch zoom, pan, rotate (snaps level near 0°); two-finger tap undo, three-finger tap redo; palm rejection while the stylus draws; "stylus only" mode; flip view; fit to screen; brush cursor on stylus hover |
 | Atelier | Illustrated backyard studio as the home screen (spring afternoon by day, summer night in dark mode, or the season of your region); tap the wall for the framed gallery, tap the easel for a new canvas |
 | New canvas | Drag the corners to resize; size in px, mm, cm or in at 72–600 DPI; presets and saved sizes; white, transparent, colored, kraft or watercolor paper; lined, grid or dotted paper; start from a photo; starting layers; Display P3 wide color; time-lapse per artwork |
-| Files | Autosave when leaving or switching apps and every 2 minutes; export PNG/JPG to Pictures/Plume; share; import an image as a layer |
+| Copying | Reference window (floating or split), light table to trace the reference over the canvas, matching labeled copy grid on the canvas and the reference |
+| Files | Autosave when leaving or switching apps and every 2 minutes; export PNG/JPG to Pictures/Plume; share; import an image as a layer; save and open whole projects as .plume files |
 | Settings | Language (system default, English, Português (Brasil), Español, Français, Deutsch, Italiano, 日本語, 简体中文), S Pen only, palm rejection, color picker style, left-handed layout, haptics |
 | Feedback | Every action shows a short status pill (e.g. "Clipped to the layer below"), toggles animate and show their state, tapping outside a panel closes it, brush size previews on the canvas while the slider moves |
 | History | Undo/redo for strokes, fills, transforms, selections and layer changes (256 MB budget, 100 steps) |

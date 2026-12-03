@@ -3,6 +3,8 @@
     <string name="add">追加</string>
     <string name="add_current_color">現在の色を追加</string>
     <string name="add_layer">レイヤーを追加</string>
+    <string name="add_mask">マスクを追加</string>
+    <string name="add_mask_from_selection">選択範囲からマスクを追加</string>
     <string name="add_text">テキストを追加</string>
     <string name="adjust">調整</string>
     <string name="adjust_scope_layer">レイヤー「%1$s」全体を変更します。</string>
@@ -12,6 +14,7 @@
     <string name="all">すべて</string>
     <string name="angle">角度</string>
     <string name="apply">適用</string>
+    <string name="apply_mask">適用</string>
     <string name="assist_note">定規と対称はブラシと消しゴムに適用されます。ここでいつでもオフにできます。</string>
     <string name="assist_title">補助とガイド</string>
     <string name="atelier">アトリエ</string>
@@ -107,6 +110,11 @@
     <string name="continue_label">続ける</string>
     <string name="contrast">コントラスト</string>
     <string name="copies">コピー数</string>
+    <string name="copy_aids">参照から写す</string>
+    <string name="copy_aids_need_reference">ライトテーブルと参照側のグリッドを使うには、参照画像を開いてください。</string>
+    <string name="copy_aids_settings">写す設定…</string>
+    <string name="copy_grid">写し用グリッド</string>
+    <string name="copy_grid_desc">キャンバスと参照に同じ番号付きのマス目を表示し、1マスずつ写せます。</string>
     <string name="cover_edges">境界を埋める</string>
     <string name="create">作成</string>
     <string name="create_canvas">キャンバスを作成</string>
@@ -122,11 +130,13 @@
     <string name="delete_artwork_title">「%1$s」を削除しますか？</string>
     <string name="delete_layers_desc">取り消すと元に戻せます。</string>
     <string name="delete_layers_title">選択したレイヤーを削除しますか？（%1$d）</string>
+    <string name="delete_mask">マスクを削除</string>
     <string name="delete_named">%1$s を削除</string>
     <string name="deselect">選択解除</string>
     <string name="done">完了</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">角をドラッグしてサイズ変更</string>
+    <string name="drag_to_move">ドラッグして %1$s を移動</string>
     <string name="drawing_canvas">描画キャンバス</string>
     <string name="duplicate">複製</string>
     <string name="easel_new_canvas">イーゼル: 新しいキャンバスを始める</string>
@@ -134,6 +144,7 @@
     <string name="edit_brush_named">%1$sを編集</string>
     <string name="edit_vanishing_points">消失点を動かす</string>
     <string name="edit_vanishing_points_desc">オンの間はキャンバス上のオレンジの点をドラッグできます。描くときはオフに。</string>
+    <string name="editing_mask">マスクに描画中</string>
     <string name="erase">消去</string>
     <string name="eraser_pixel">ピクセル消しゴム</string>
     <string name="eraser_stroke">ストローク消しゴム</string>
@@ -144,6 +155,7 @@
     <string name="export">書き出し</string>
     <string name="export_jpg">JPGで書き出す</string>
     <string name="export_png">PNGで書き出す</string>
+    <string name="export_project_file">プロジェクトファイルを保存 (.plume)</string>
     <string name="export_video">タイムラプス動画を書き出す</string>
     <string name="fewer_layers">レイヤーを減らす</string>
     <string name="file_format">ファイル形式</string>
@@ -174,8 +186,11 @@
     <string name="gradient_to_transparent">カラー→透明</string>
     <string name="gradient_two_colors">メイン→サブ</string>
     <string name="grid">グリッド</string>
+    <string name="grid_columns">列</string>
+    <string name="grid_rows">行</string>
     <string name="grid_size">グリッドサイズ</string>
     <string name="guides">ガイド</string>
+    <string name="hang_in_atelier">アトリエに飾る</string>
     <string name="haptics">触覚フィードバック</string>
     <string name="haptics_desc">ツールやオプションの切り替え時に軽く振動します。</string>
     <string name="hardness">硬さ</string>
@@ -205,7 +220,11 @@
     <string name="hud_clipping_on">下のレイヤーでクリッピング</string>
     <string name="hud_color_added">パレットに追加しました</string>
     <string name="hud_color_picked">%1$sを取得</string>
+    <string name="hud_copy_grid_off">写し用グリッド オフ</string>
+    <string name="hud_copy_grid_on">写し用グリッド オン</string>
     <string name="hud_deselected">選択を解除しました</string>
+    <string name="hud_editing_layer">レイヤーへの描画に戻りました</string>
+    <string name="hud_editing_mask">マスクに描画: ブラシで隠し、消しゴムで戻す</string>
     <string name="hud_eraser_on">消しゴム</string>
     <string name="hud_filled">塗りつぶしました</string>
     <string name="hud_folder_created">フォルダを作成しました</string>
@@ -222,6 +241,7 @@
     <string name="hud_layer_hidden">%1$sを非表示</string>
     <string name="hud_layer_locked">%1$sをロック</string>
     <string name="hud_layer_merged">%1$sに結合しました</string>
+    <string name="hud_layer_moved">レイヤーを移動しました</string>
     <string name="hud_layer_moved_down">下に移動</string>
     <string name="hud_layer_moved_up">上に移動</string>
     <string name="hud_layer_renamed">名前を変更しました</string>
@@ -231,6 +251,15 @@
     <string name="hud_layers_hidden">レイヤーを非表示: %1$d</string>
     <string name="hud_layers_shown">レイヤーを表示: %1$d</string>
     <string name="hud_left_folder">フォルダから出しました</string>
+    <string name="hud_light_table_off">ライトテーブル オフ</string>
+    <string name="hud_light_table_on">ライトテーブル オン</string>
+    <string name="hud_mask_added">マスクを追加: ブラシで隠し、消しゴムで戻す</string>
+    <string name="hud_mask_applied">マスクをレイヤーに適用しました</string>
+    <string name="hud_mask_deleted">マスクを削除しました</string>
+    <string name="hud_mask_from_selection">マスクを追加: 選択範囲だけ表示</string>
+    <string name="hud_mask_inverted">マスクを反転しました</string>
+    <string name="hud_mask_off">マスク オフ</string>
+    <string name="hud_mask_on">マスク オン</string>
     <string name="hud_moved_to_folder">フォルダに移動しました</string>
     <string name="hud_opacity">不透明度 %1$d%%</string>
     <string name="hud_palette_from_reference">参考画像からパレットを作成しました</string>
@@ -250,7 +279,10 @@
     <string name="hud_view_flipped">表示を反転しました</string>
     <string name="hud_view_unflipped">表示を元に戻しました</string>
     <string name="hue">色相</string>
+    <string name="hung_in_atelier">アトリエに展示中</string>
     <string name="import_image">画像をレイヤーとして読み込む</string>
+    <string name="import_project">プロジェクトファイルを開く (.plume)</string>
+    <string name="invert_mask">反転</string>
     <string name="invert_selection">選択範囲を反転</string>
     <string name="italic">斜体</string>
     <string name="keep_one_layer">レイヤーは最低 1 つ必要です。1 つの選択を外すと残りを削除できます。</string>
@@ -272,6 +304,9 @@
     <string name="layout_and_feedback">レイアウトとフィードバック</string>
     <string name="left_handed">左利きレイアウト</string>
     <string name="left_handed_desc">スライダーを右端、パネルを左側に配置します。</string>
+    <string name="light_table">ライトテーブル</string>
+    <string name="light_table_chip">ライトテーブル · %1$d%%</string>
+    <string name="light_table_desc">参照をキャンバスに重ねてなぞれます。作品の一部にはなりません。</string>
     <string name="lines_dots">ドット</string>
     <string name="lines_grid">方眼</string>
     <string name="lines_lined">罫線</string>
@@ -283,6 +318,10 @@
     <string name="make_taller">高くする</string>
     <string name="make_wider">幅を広げる</string>
     <string name="making_video">動画を作成中… %1$d%%</string>
+    <string name="mask">マスク</string>
+    <string name="mask_desc">マスクはレイヤーの一部を消さずに隠すので、いつでも戻せます。</string>
+    <string name="mask_hint">ブラシで隠す・消しゴムで戻す</string>
+    <string name="mask_of">%1$s のマスク</string>
     <string name="merge_down">結合</string>
     <string name="more">その他</string>
     <string name="more_layers">レイヤーを増やす</string>
@@ -290,12 +329,15 @@
     <string name="move_down">下へ</string>
     <string name="move_to_folder">%1$sへ移動</string>
     <string name="move_up">上へ</string>
+    <string name="msg_atelier_full">アトリエの壁には %1$d 点まで飾れます。先に 1 点外してください。</string>
     <string name="msg_canvas_change_failed">キャンバスを変更できませんでした（メモリ不足？）</string>
     <string name="msg_export_failed">書き出しに失敗しました</string>
     <string name="msg_import_failed">画像を読み込めませんでした</string>
     <string name="msg_layer_hidden">「%1$s」は非表示です。レイヤーで表示すると描けます。</string>
     <string name="msg_layer_locked">「%1$s」はロック中です。レイヤーで解除してください。</string>
+    <string name="msg_mask_tools">マスクではブラシか消しゴムを使います。レイヤーに戻るには「完了」をタップします。</string>
     <string name="msg_need_one_layer">キャンバスには1つ以上のレイヤーが必要です</string>
+    <string name="msg_need_reference">先に参照画像を開いてください。</string>
     <string name="msg_no_layer_below">下に結合できるレイヤーがありません</string>
     <string name="msg_no_memory_open">メモリ不足のため作品を開けません。</string>
     <string name="msg_no_memory_size">%1$d × %2$d のキャンバスにはメモリが足りません。小さいサイズを試してください。</string>
@@ -303,6 +345,9 @@
     <string name="msg_nothing_selected">何も選択されていません</string>
     <string name="msg_nothing_to_transform">「%1$s」に変形できるものがありません</string>
     <string name="msg_open_failed">作品を開けませんでした。</string>
+    <string name="msg_project_exported">プロジェクトファイルを保存しました</string>
+    <string name="msg_project_import_failed">このファイルは Plume のプロジェクトとして開けませんでした。</string>
+    <string name="msg_project_imported">プロジェクトをギャラリーに追加しました</string>
     <string name="msg_save_failed">保存に失敗しました：%1$s</string>
     <string name="msg_saved_to_pictures">ピクチャ/Plume に保存しました</string>
     <string name="msg_select_layer">先にレイヤーを選んでください</string>
@@ -331,6 +376,7 @@
     <string name="open_gallery">ギャラリーを開く</string>
     <string name="open_named">%1$sを開く</string>
     <string name="options_for">%1$sのオプション</string>
+    <string name="paint_on_mask">マスクに描く</string>
     <string name="palette">パレット</string>
     <string name="palette_basics">基本</string>
     <string name="palette_from_reference">参考画像からパレット</string>
@@ -399,6 +445,7 @@
     <string name="reference_float">フローティング表示</string>
     <string name="reference_hide">参考画像を隠す</string>
     <string name="reference_minimize">最小化</string>
+    <string name="reference_opacity">参照の不透明度</string>
     <string name="reference_palette_name">参考画像から</string>
     <string name="reference_resize">ウィンドウサイズを変更</string>
     <string name="reference_restore">参考ウィンドウを表示</string>
@@ -467,6 +514,7 @@
     <string name="smudge_mode">指先</string>
     <string name="snap_15">15°ごとにスナップ</string>
     <string name="spacing">間隔</string>
+    <string name="square_cells">マス目を正方形にする</string>
     <string name="stabilizer">手ブレ補正</string>
     <string name="start_custom">カスタム</string>
     <string name="start_from_photo">写真から始める</string>
@@ -474,8 +522,11 @@
     <string name="start_sketch_ink_color">下描き・ペン入れ・彩色</string>
     <string name="starting_layers">最初のレイヤー</string>
     <string name="state_clipped">クリッピング</string>
+    <string name="state_editing">編集中</string>
     <string name="state_hidden">非表示</string>
     <string name="state_locked">ロック中</string>
+    <string name="state_off">オフ</string>
+    <string name="state_on">オン</string>
     <string name="strength">強さ</string>
     <string name="stroke">ストローク</string>
     <string name="stylus_only">S Penのみ</string>
@@ -489,6 +540,7 @@
     <string name="symmetry">対称</string>
     <string name="symmetry_and_rulers">対称と定規</string>
     <string name="system_default">システムの言語</string>
+    <string name="take_down_from_atelier">アトリエから外す</string>
     <string name="text">テキスト</string>
     <string name="text_note">テキストは新規レイヤーに入り、移動・拡大縮小・回転できます。</string>
     <string name="text_size">サイズ</string>
@@ -519,7 +571,10 @@
     <string name="tool_text">テキスト</string>
     <string name="tool_transform">変形</string>
     <string name="tool_wand">自動選択</string>
+    <string name="trace_fill">キャンバスを埋める</string>
+    <string name="trace_fit">全体を収める</string>
     <string name="try_pad_desc">試し描きエリア：ここでブラシを試せます</string>
+    <string name="turn_off">オフにする</string>
     <string name="type_value">値を入力</string>
     <string name="undo">取り消し</string>
     <string name="ungroup">グループ解除（レイヤーは残す）</string>
@@ -529,6 +584,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">%1$sのロックを解除</string>
     <string name="untitled">無題</string>
+    <string name="use_mask">マスクを使う</string>
+    <string name="use_mask_desc">オフにするとレイヤー全体を表示し、マスクは残ります。</string>
     <string name="width">幅</string>
     <string name="works_count">作品数：%1$d</string>
 </resources>

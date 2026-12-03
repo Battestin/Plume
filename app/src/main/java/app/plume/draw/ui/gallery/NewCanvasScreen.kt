@@ -326,7 +326,10 @@ fun NewCanvasScreen(
                 Button(onClick = create, enabled = valid) { Text(stringResource(R.string.create_canvas)) }
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Read the size here: inside Row/Column below, BoxWithConstraints' maxWidth is out of scope.
                 val wide = maxWidth >= 720.dp && maxWidth > maxHeight
+                val formWidth = if (maxWidth > 1000.dp) 460.dp else 400.dp
+                val sizerHeight = if (maxHeight > 640.dp) 340.dp else 260.dp
                 val sizer: @Composable (Modifier) -> Unit = { m ->
                     CanvasSizer(
                         p = p, w = w, h = h, lock = lock, paper = paper, paperColor = paperColor, lines = lines, dpi = dpi,
@@ -528,7 +531,7 @@ fun NewCanvasScreen(
                         sizer(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp, bottom = 16.dp))
                         Column(
                             Modifier
-                                .width(if (maxWidth > 1000.dp) 460.dp else 400.dp)
+                                .width(formWidth)
                                 .fillMaxHeight()
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 20.dp),
@@ -537,7 +540,7 @@ fun NewCanvasScreen(
                     }
                 } else {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        sizer(Modifier.fillMaxWidth().height(if (maxHeight > 640.dp) 340.dp else 260.dp).padding(horizontal = 16.dp))
+                        sizer(Modifier.fillMaxWidth().height(sizerHeight).padding(horizontal = 16.dp))
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), content = form)
                     }
                 }

@@ -86,6 +86,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -140,6 +142,15 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
         if (uri != null) vm.loadReference(uri)
     }
     val launchReferencePicker = { pickReference.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    // Panels ask for the reference picker through the controller; a request is handled once,
+    // even when the screen is rebuilt (rotation), so the picker never reopens by itself.
+    var handledPickRequest by rememberSaveable { mutableIntStateOf(c.referencePickRequest) }
+    LaunchedEffect(c.referencePickRequest) {
+        if (c.referencePickRequest != handledPickRequest) {
+            handledPickRequest = c.referencePickRequest
+            launchReferencePicker()
+        }
+    }
     val shareTitle = stringResource(R.string.share)
     var sharing by remember { mutableStateOf(false) }
     // Opens the share dialog; the format chosen there wins over the one passed here.
@@ -169,6 +180,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
             c.panel == Panel.BRUSH_EDITOR -> c.panel = Panel.BRUSHES
             c.panel != Panel.NONE -> c.panel = Panel.NONE
             c.transformActive -> c.cancelTransform()
+            c.maskTarget -> c.setMaskEditing(false)
             c.focusMode -> c.focusMode = false
             else -> onClose()
         }
@@ -272,6 +284,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                ModeChips(c)
                 ToolOptionsBar(c)
                 VSpace(8.dp)
                 Dock(c, wide)
@@ -360,11 +373,51 @@ private fun CanvasHost(
             val deps = listOf(
                 c.selectionVersion, c.symmetry, c.radialCount, c.tool, c.transformActive, c.sizePreview,
                 c.brushSize, c.eraserSize, c.smudgeSize, c.gridOn, c.gridSize, c.perspective, c.editGuides,
-                c.vp1, c.vp2, c.holdPickColor,
+                c.vp1, c.vp2, c.holdPickColor, c.reference, c.traceOn, c.traceOpacity, c.traceFill,
+                c.copyGridOn, c.copyGridCols, c.copyGridRows,
             )
             v.invalidate()
         },
     )
+}
+
+// ---------------- Modes that stay on ----------------
+
+/**
+ * Small chips for modes that change what a stroke does, each with a one-tap way out:
+ * painting on a mask, and the light table.
+ */
+@Composable
+private fun ModeChips(c: EditorController) {
+    // Undo can remove a mask: read the layer version so the chip follows.
+    @Suppress("UNUSED_VARIABLE") val version = c.layersVersion
+    val showMask = c.maskTarget
+    val showTrace = c.traceOn && c.reference != null
+    if (!showMask && !showTrace) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        if (showMask) {
+            GlassSurface(shape = RoundedCornerShape(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp)) {
+                    Column {
+                        Text(stringResource(R.string.editing_mask), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.mask_hint), style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { c.setMaskEditing(false) }) { Text(stringResource(R.string.done)) }
+                }
+            }
+        }
+        if (showTrace) {
+            GlassSurface(shape = RoundedCornerShape(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp)) {
+                    Text(
+                        stringResource(R.string.light_table_chip, (c.traceOpacity * 100).roundToInt()),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    TextButton(onClick = { c.setTrace(false) }) { Text(stringResource(R.string.turn_off)) }
+                }
+            }
+        }
+    }
 }
 
 // ---------------- HUD ----------------

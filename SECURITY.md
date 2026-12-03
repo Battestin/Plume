@@ -6,6 +6,7 @@ Plume is built so that the artwork stays with the artist.
 
 - **No internet.** The app has no network permission; the manifest removes it even if a library tried to add it.
 - **No permissions at all.** Pictures come in through the system photo picker (only the one picture chosen), and exports go to Pictures/Plume and Movies/Plume through MediaStore.
+- **Project files (.plume) are untrusted input.** Only known flat file names are read (no folders, so nothing lands outside the new project), real byte counts are capped against zip bombs, the manifest is checked before the project appears, and every layer picture is checked again when it opens. Saving and opening go through the system file picker; no storage permission.
 - **No location.** "Follow my region" in Atelier seasons reads only the date and the device time zone.
 - **No tracking.** No analytics, ads, crash reporters or accounts.
 - **No hidden metadata.** Imported pictures are decoded to pixels only, so location and camera data (EXIF) are dropped. Exported and shared files carry no metadata.

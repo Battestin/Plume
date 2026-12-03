@@ -35,6 +35,8 @@ import app.plume.draw.engine.LayerMoveEntry
 import app.plume.draw.engine.LayerProps
 import app.plume.draw.engine.LayerPropsEntry
 import app.plume.draw.engine.LayerRemoveEntry
+import app.plume.draw.engine.MaskEntry
+import app.plume.draw.engine.MaskPixelEntry
 import app.plume.draw.engine.PixelEntry
 import app.plume.draw.engine.RulerMode
 import app.plume.draw.engine.Selection
@@ -52,6 +54,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Tools that change a layer's own pixels; they wait while the brush and eraser are editing a mask. */
+internal val maskBlockedTools = setOf(Tool.FILL, Tool.GRADIENT, Tool.SMUDGE, Tool.TEXT, Tool.TRANSFORM)
 
 enum class Tool(val labelRes: Int) {
     BRUSH(R.string.tool_brush), ERASER(R.string.tool_eraser), FILL(R.string.tool_fill), GRADIENT(R.string.tool_gradient),
@@ -174,6 +179,25 @@ class EditorController(
     var refMinimized by mutableStateOf(false)
     /** Share of the screen the reference takes in split view. */
     var refSplit by mutableFloatStateOf(0.38f)
+
+    // Light table: the reference laid over the canvas to trace it. Only shown, never saved into the art.
+    var traceOn by mutableStateOf(false)
+    var traceOpacity by mutableFloatStateOf(0.4f)
+    /** False: the whole reference fits inside the canvas. True: it fills the canvas (edges may be cut). */
+    var traceFill by mutableStateOf(false)
+
+    // Copy grid: the same numbered grid over the canvas and the reference, to copy square by square.
+    var copyGridOn by mutableStateOf(false)
+    var copyGridCols by mutableIntStateOf(4)
+    var copyGridRows by mutableIntStateOf(4)
+
+    /** Bumped to ask the screen to open the reference picker (from places that cannot open it). */
+    var referencePickRequest by mutableIntStateOf(0)
+
+    /** While on, the brush and eraser paint on the active layer's mask instead of its pixels. */
+    var editingMask by mutableStateOf(false)
+    /** True when strokes go to a mask right now. */
+    val maskTarget: Boolean get() = editingMask && doc.activeLayer?.mask != null
 
     /** Where the text tool was tapped; the UI shows the text dialog while it is set. */
     var textRequest by mutableStateOf<android.graphics.PointF?>(null)
@@ -356,7 +380,8 @@ class EditorController(
     internal fun contentOf(layer: Layer): Bitmap {
         if (layer.id != doc.activeLayerId) return layer.bitmap
         val f = floating
-        if (strokeActive) {
+        // When painting on the mask, the preview lives in [maskOf] instead.
+        if (strokeActive && !maskTarget) {
             scratchCanvas.save()
             scratchCanvas.clipRect(renderRect)
             scratchCanvas.drawBitmap(layer.bitmap, 0f, 0f, copyPaint)
@@ -375,6 +400,59 @@ class EditorController(
         return layer.bitmap
     }
 
+    /** The mask the compositor applies to [layer]; while a mask stroke is in progress, the mask with that stroke on it. */
+    internal fun maskOf(layer: Layer): Bitmap? {
+        val m = layer.mask ?: return null
+        if (strokeActive && layer.id == doc.activeLayerId && maskTarget) {
+            scratchCanvas.save()
+            scratchCanvas.clipRect(renderRect)
+            scratchCanvas.drawBitmap(m, 0f, 0f, copyPaint)
+            scratchCanvas.drawBitmap(strokeBuffer, 0f, 0f, configureMaskPaint())
+            scratchCanvas.restore()
+            return scratch
+        }
+        return if (layer.maskEnabled) m else null
+    }
+
+    /** On a mask the brush hides (removes mask) and the eraser reveals (adds mask back). */
+    internal fun configureMaskPaint(): Paint = strokePaint.apply {
+        val opacity = if (strokeKind == StrokeKind.ERASER) eraserOpacity else brushOpacity
+        alpha = (opacity * 255f).toInt().coerceIn(0, 255)
+        blendMode = if (strokeKind == StrokeKind.ERASER) BlendMode.SRC_OVER else BlendMode.DST_OUT
+    }
+
+    /** Where the reference lands on the canvas for the light table and the copy grid, in canvas pixels. */
+    fun referenceOnCanvas(): android.graphics.RectF? {
+        val ref = reference ?: return null
+        if (ref.isRecycled || ref.width <= 0 || ref.height <= 0) return null
+        val dw = doc.width.toFloat()
+        val dh = doc.height.toFloat()
+        val s = if (traceFill) maxOf(dw / ref.width, dh / ref.height) else minOf(dw / ref.width, dh / ref.height)
+        val w = ref.width * s
+        val h = ref.height * s
+        return android.graphics.RectF((dw - w) / 2f, (dh - h) / 2f, (dw + w) / 2f, (dh + h) / 2f)
+    }
+
+    /** The copy grid's area on the canvas: where the reference lands, or the whole canvas without one. */
+    fun copyGridOnCanvas(): android.graphics.RectF {
+        val all = android.graphics.RectF(0f, 0f, doc.width.toFloat(), doc.height.toFloat())
+        val r = referenceOnCanvas() ?: return all
+        return if (r.intersect(all)) r else all
+    }
+
+    /** The part of the reference picture that matches [copyGridOnCanvas], in the picture's own pixels. */
+    fun copyGridOnReference(): android.graphics.RectF? {
+        val ref = reference ?: return null
+        val onCanvas = referenceOnCanvas() ?: return null
+        val grid = copyGridOnCanvas()
+        val s = onCanvas.width() / ref.width
+        if (s <= 0f) return null
+        return android.graphics.RectF(
+            (grid.left - onCanvas.left) / s, (grid.top - onCanvas.top) / s,
+            (grid.right - onCanvas.left) / s, (grid.bottom - onCanvas.top) / s,
+        )
+    }
+
     internal fun configureStrokePaint(layer: Layer): Paint = strokePaint.apply {
         val opacity = when (strokeKind) {
             StrokeKind.ERASER -> eraserOpacity
@@ -391,7 +469,7 @@ class EditorController(
     fun render(dirty: Rect?) {
         renderRect.set(dirty ?: fullRect)
         if (!renderRect.intersect(fullRect)) return
-        compositor.render(doc.layers, renderRect, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { contentOf(it) }
+        compositor.render(doc.layers, renderRect, { doc.shown(it) }, { doc.effectiveOpacity(it) }, { maskOf(it) }) { contentOf(it) }
         onInvalidate?.invoke()
     }
 
@@ -405,8 +483,13 @@ class EditorController(
         if (busy) return false
         lastX = x; lastY = y
         if (editGuides && perspective != PerspectiveMode.OFF) return startGuideDrag(x, y, handleRadius)
+        if (maskTarget && tool in maskBlockedTools) {
+            toast(R.string.msg_mask_tools)
+            return false
+        }
         return when (tool) {
-            Tool.ERASER -> if (eraserMode == EraserMode.STROKE) startStrokeErase(x, y) else startBrushStroke(x, y, pressure)
+            // Whole-stroke erasing works on strokes, not on masks: on a mask the eraser always reveals.
+            Tool.ERASER -> if (eraserMode == EraserMode.STROKE && !maskTarget) startStrokeErase(x, y) else startBrushStroke(x, y, pressure)
             Tool.BRUSH -> startBrushStroke(x, y, pressure)
             Tool.SMUDGE -> startSmudge(x, y)
             Tool.TEXT -> true
@@ -533,11 +616,27 @@ class EditorController(
 
     internal fun commitStroke() {
         val layer = doc.activeLayer
+        val toMask = maskTarget
         strokeActive = false
         val r = Rect(strokeBounds)
         if (layer == null || r.isEmpty || !r.intersect(fullRect)) {
             stroke.clear(fullRect)
             render(null)
+            return
+        }
+        val mask = layer.mask
+        if (toMask && mask != null) {
+            val before = cropOf(mask, r)
+            val c = Canvas(mask)
+            c.save()
+            c.clipRect(r)
+            c.drawBitmap(strokeBuffer, 0f, 0f, configureMaskPaint())
+            c.restore()
+            val after = cropOf(mask, r)
+            stroke.clear(r)
+            layer.contentVersion++
+            push(MaskPixelEntry(layer.id, r, before, after))
+            render(r)
             return
         }
         val isBrush = strokeKind == StrokeKind.BRUSH
@@ -883,6 +982,7 @@ class EditorController(
     // ---------- layers ----------
     fun setActiveLayer(id: Long) {
         if (floating != null) applyTransform()
+        if (id != doc.activeLayerId) editingMask = false
         doc.activeLayerId = id
         layersChanged()
     }
@@ -945,21 +1045,30 @@ class EditorController(
             blendMode = top.blendMode.native
         }
         val c = Canvas(below.bitmap)
+        // Masks are applied first, so the merged layer looks exactly like the two did.
+        val belowMask = below.mask
+        if (belowMask != null && below.maskEnabled) c.drawBitmap(belowMask, 0f, 0f, dstInPaint)
         if (top.visible) {
-            if (top.clipping) {
-                val tmp = top.bitmap.copy(Bitmap.Config.ARGB_8888, true)
-                Canvas(tmp).drawBitmap(below.bitmap, 0f, 0f, dstInPaint)
-                c.drawBitmap(tmp, 0f, 0f, p)
-                tmp.recycle()
-            } else {
-                c.drawBitmap(top.bitmap, 0f, 0f, p)
-            }
+            val topMask = top.mask?.takeIf { top.maskEnabled }
+            val needsCopy = top.clipping || topMask != null
+            val src = if (needsCopy) top.bitmap.copy(Bitmap.Config.ARGB_8888, true) else top.bitmap
+            if (topMask != null) Canvas(src).drawBitmap(topMask, 0f, 0f, dstInPaint)
+            if (top.clipping) Canvas(src).drawBitmap(below.bitmap, 0f, 0f, dstInPaint)
+            c.drawBitmap(src, 0f, 0f, p)
+            if (needsCopy) src.recycle()
         }
         val pixels = PixelEntry(below.id, Rect(fullRect), before, below.bitmap.copy(Bitmap.Config.ARGB_8888, false))
         doc.layers.removeAt(i)
         doc.activeLayerId = below.id
         below.contentVersion++
-        push(GroupEntry(listOf(pixels, LayerRemoveEntry(top, i, below.id))))
+        val entries = mutableListOf<HistoryEntry>(pixels)
+        if (belowMask != null) {
+            below.mask = null
+            entries.add(MaskEntry(below.id, belowMask, null, below.maskEnabled, true))
+        }
+        entries.add(LayerRemoveEntry(top, i, below.id))
+        editingMask = false
+        push(GroupEntry(entries))
         showHud(HudKind.DONE, R.string.hud_layer_merged, below.name)
         render(null)
     }
@@ -1081,12 +1190,20 @@ class EditorController(
     /** Mirrors every layer; undoable. */
     fun flipCanvas(horizontal: Boolean) {
         if (floating != null) applyTransform()
-        val entries = doc.layers.map { l ->
+        val entries = mutableListOf<HistoryEntry>()
+        doc.layers.forEach { l ->
             val before = l.bitmap.copy(Bitmap.Config.ARGB_8888, false)
             val flippedBmp = app.plume.draw.engine.CanvasOps.flipped(l.bitmap, horizontal)
             Canvas(l.bitmap).drawBitmap(flippedBmp, 0f, 0f, copyPaint)
             l.contentVersion++
-            PixelEntry(l.id, Rect(fullRect), before, flippedBmp)
+            entries.add(PixelEntry(l.id, Rect(fullRect), before, flippedBmp))
+            // The mask turns with its layer.
+            l.mask?.let { m ->
+                val mBefore = m.copy(Bitmap.Config.ARGB_8888, false)
+                val mFlipped = app.plume.draw.engine.CanvasOps.flipped(m, horizontal)
+                Canvas(m).drawBitmap(mFlipped, 0f, 0f, copyPaint)
+                entries.add(MaskPixelEntry(l.id, Rect(fullRect), mBefore, mFlipped))
+            }
         }
         push(GroupEntry(entries))
         showHud(HudKind.DONE, if (horizontal) R.string.hud_canvas_flipped_h else R.string.hud_canvas_flipped_v)

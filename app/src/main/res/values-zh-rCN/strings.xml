@@ -3,6 +3,8 @@
     <string name="add">添加</string>
     <string name="add_current_color">添加当前颜色</string>
     <string name="add_layer">添加图层</string>
+    <string name="add_mask">添加蒙版</string>
+    <string name="add_mask_from_selection">从选区添加蒙版</string>
     <string name="add_text">添加文字</string>
     <string name="adjust">调整</string>
     <string name="adjust_scope_layer">调整整个图层“%1$s”。</string>
@@ -12,6 +14,7 @@
     <string name="all">全部</string>
     <string name="angle">角度</string>
     <string name="apply">应用</string>
+    <string name="apply_mask">应用</string>
     <string name="assist_note">标尺和对称适用于画笔和橡皮擦。可随时在此关闭。</string>
     <string name="assist_title">辅助与参考线</string>
     <string name="atelier">画室</string>
@@ -107,6 +110,11 @@
     <string name="continue_label">继续</string>
     <string name="contrast">对比度</string>
     <string name="copies">份数</string>
+    <string name="copy_aids">照着参考图画</string>
+    <string name="copy_aids_need_reference">打开参考图后即可使用拷贝台和参考图上的网格。</string>
+    <string name="copy_aids_settings">临摹设置…</string>
+    <string name="copy_grid">临摹网格</string>
+    <string name="copy_grid_desc">在画布和参考图上显示相同的编号方格，逐格临摹。</string>
     <string name="cover_edges">覆盖边缘</string>
     <string name="create">创建</string>
     <string name="create_canvas">创建画布</string>
@@ -122,11 +130,13 @@
     <string name="delete_artwork_title">删除“%1$s”？</string>
     <string name="delete_layers_desc">可以用撤销恢复。</string>
     <string name="delete_layers_title">删除所选图层（%1$d）？</string>
+    <string name="delete_mask">删除蒙版</string>
     <string name="delete_named">删除 %1$s</string>
     <string name="deselect">取消选择</string>
     <string name="done">完成</string>
     <string name="dpi_value">%1$d DPI</string>
     <string name="drag_corners_hint">拖动四角调整大小</string>
+    <string name="drag_to_move">拖动以移动 %1$s</string>
     <string name="drawing_canvas">绘图画布</string>
     <string name="duplicate">复制</string>
     <string name="easel_new_canvas">画架：开始新画布</string>
@@ -134,6 +144,7 @@
     <string name="edit_brush_named">编辑%1$s</string>
     <string name="edit_vanishing_points">移动消失点</string>
     <string name="edit_vanishing_points_desc">开启时可在画布上拖动橙色点。绘画时请关闭。</string>
+    <string name="editing_mask">正在蒙版上绘制</string>
     <string name="erase">擦除</string>
     <string name="eraser_pixel">像素橡皮擦</string>
     <string name="eraser_stroke">笔画橡皮擦</string>
@@ -144,6 +155,7 @@
     <string name="export">导出</string>
     <string name="export_jpg">导出 JPG</string>
     <string name="export_png">导出 PNG</string>
+    <string name="export_project_file">保存项目文件 (.plume)</string>
     <string name="export_video">导出延时视频</string>
     <string name="fewer_layers">减少图层</string>
     <string name="file_format">文件格式</string>
@@ -174,8 +186,11 @@
     <string name="gradient_to_transparent">颜色到透明</string>
     <string name="gradient_two_colors">主色到副色</string>
     <string name="grid">网格</string>
+    <string name="grid_columns">列数</string>
+    <string name="grid_rows">行数</string>
     <string name="grid_size">网格大小</string>
     <string name="guides">参考线</string>
+    <string name="hang_in_atelier">挂到画室</string>
     <string name="haptics">触感反馈</string>
     <string name="haptics_desc">切换工具或选项时轻微振动。</string>
     <string name="hardness">硬度</string>
@@ -205,7 +220,11 @@
     <string name="hud_clipping_on">已剪贴到下方图层</string>
     <string name="hud_color_added">已添加到调色板</string>
     <string name="hud_color_picked">已取色 %1$s</string>
+    <string name="hud_copy_grid_off">临摹网格已关闭</string>
+    <string name="hud_copy_grid_on">临摹网格已开启</string>
     <string name="hud_deselected">已取消选择</string>
+    <string name="hud_editing_layer">已回到图层绘制</string>
+    <string name="hud_editing_mask">在蒙版上绘制：画笔隐藏，橡皮擦恢复</string>
     <string name="hud_eraser_on">橡皮擦</string>
     <string name="hud_filled">已填充</string>
     <string name="hud_folder_created">已创建文件夹</string>
@@ -222,6 +241,7 @@
     <string name="hud_layer_hidden">%1$s 已隐藏</string>
     <string name="hud_layer_locked">%1$s 已锁定</string>
     <string name="hud_layer_merged">已合并到%1$s</string>
+    <string name="hud_layer_moved">图层已移动</string>
     <string name="hud_layer_moved_down">已下移</string>
     <string name="hud_layer_moved_up">已上移</string>
     <string name="hud_layer_renamed">已重命名</string>
@@ -231,6 +251,15 @@
     <string name="hud_layers_hidden">已隐藏图层：%1$d</string>
     <string name="hud_layers_shown">已显示图层：%1$d</string>
     <string name="hud_left_folder">图层已移出文件夹</string>
+    <string name="hud_light_table_off">拷贝台已关闭</string>
+    <string name="hud_light_table_on">拷贝台已开启</string>
+    <string name="hud_mask_added">已添加蒙版：画笔隐藏，橡皮擦恢复</string>
+    <string name="hud_mask_applied">蒙版已应用到图层</string>
+    <string name="hud_mask_deleted">蒙版已删除</string>
+    <string name="hud_mask_from_selection">已添加蒙版：只显示选区</string>
+    <string name="hud_mask_inverted">蒙版已反转</string>
+    <string name="hud_mask_off">蒙版已关闭</string>
+    <string name="hud_mask_on">蒙版已开启</string>
     <string name="hud_moved_to_folder">图层已移入文件夹</string>
     <string name="hud_opacity">不透明度 %1$d%%</string>
     <string name="hud_palette_from_reference">已从参考图生成调色板</string>
@@ -250,7 +279,10 @@
     <string name="hud_view_flipped">视图已翻转</string>
     <string name="hud_view_unflipped">视图已恢复</string>
     <string name="hue">色相</string>
+    <string name="hung_in_atelier">挂在画室中</string>
     <string name="import_image">将图片导入为图层</string>
+    <string name="import_project">打开项目文件 (.plume)</string>
+    <string name="invert_mask">反转</string>
     <string name="invert_selection">反选</string>
     <string name="italic">斜体</string>
     <string name="keep_one_layer">至少保留一个图层：取消选择一个即可删除其余图层。</string>
@@ -272,6 +304,9 @@
     <string name="layout_and_feedback">布局与反馈</string>
     <string name="left_handed">左手布局</string>
     <string name="left_handed_desc">滑块移到右侧，面板移到左侧。</string>
+    <string name="light_table">拷贝台</string>
+    <string name="light_table_chip">拷贝台 · %1$d%%</string>
+    <string name="light_table_desc">将参考图叠在画布上以便描摹，它不会成为作品的一部分。</string>
     <string name="lines_dots">点阵</string>
     <string name="lines_grid">方格</string>
     <string name="lines_lined">横线</string>
@@ -283,6 +318,10 @@
     <string name="make_taller">加高</string>
     <string name="make_wider">加宽</string>
     <string name="making_video">正在生成视频… %1$d%%</string>
+    <string name="mask">蒙版</string>
+    <string name="mask_desc">蒙版可隐藏图层的部分内容而不删除，随时可以恢复。</string>
+    <string name="mask_hint">画笔隐藏 · 橡皮擦恢复</string>
+    <string name="mask_of">%1$s 的蒙版</string>
     <string name="merge_down">合并</string>
     <string name="more">更多</string>
     <string name="more_layers">增加图层</string>
@@ -290,12 +329,15 @@
     <string name="move_down">下移</string>
     <string name="move_to_folder">移到%1$s</string>
     <string name="move_up">上移</string>
+    <string name="msg_atelier_full">画室墙上最多挂 %1$d 件作品，请先取下一件。</string>
     <string name="msg_canvas_change_failed">无法更改画布（内存不足？）</string>
     <string name="msg_export_failed">导出失败</string>
     <string name="msg_import_failed">无法导入该图片</string>
     <string name="msg_layer_hidden">“%1$s”已隐藏。请在图层中显示后再绘制。</string>
     <string name="msg_layer_locked">“%1$s”已锁定。请在图层中解锁。</string>
+    <string name="msg_mask_tools">在蒙版上请使用画笔或橡皮擦。点按“完成”可回到图层绘制。</string>
     <string name="msg_need_one_layer">画布至少需要一个图层</string>
+    <string name="msg_need_reference">请先打开参考图。</string>
     <string name="msg_no_layer_below">下方没有可合并的图层</string>
     <string name="msg_no_memory_open">内存不足，无法打开此作品。</string>
     <string name="msg_no_memory_size">内存不足，无法创建 %1$d × %2$d 画布。请尝试更小尺寸。</string>
@@ -303,6 +345,9 @@
     <string name="msg_nothing_selected">未选择任何内容</string>
     <string name="msg_nothing_to_transform">“%1$s”上没有可变换的内容</string>
     <string name="msg_open_failed">无法打开此作品。</string>
+    <string name="msg_project_exported">项目文件已保存</string>
+    <string name="msg_project_import_failed">无法将此文件作为 Plume 项目打开。</string>
+    <string name="msg_project_imported">项目已添加到画廊</string>
     <string name="msg_save_failed">保存失败：%1$s</string>
     <string name="msg_saved_to_pictures">已保存到 图片/Plume</string>
     <string name="msg_select_layer">请先选择图层</string>
@@ -331,6 +376,7 @@
     <string name="open_gallery">打开画廊</string>
     <string name="open_named">打开%1$s</string>
     <string name="options_for">%1$s 的选项</string>
+    <string name="paint_on_mask">在蒙版上绘制</string>
     <string name="palette">调色板</string>
     <string name="palette_basics">基础</string>
     <string name="palette_from_reference">从参考图生成调色板</string>
@@ -399,6 +445,7 @@
     <string name="reference_float">浮动窗口</string>
     <string name="reference_hide">隐藏参考图</string>
     <string name="reference_minimize">最小化</string>
+    <string name="reference_opacity">参考图不透明度</string>
     <string name="reference_palette_name">来自参考图</string>
     <string name="reference_resize">调整窗口大小</string>
     <string name="reference_restore">显示参考窗口</string>
@@ -467,6 +514,7 @@
     <string name="smudge_mode">涂抹</string>
     <string name="snap_15">以 15° 吸附</string>
     <string name="spacing">间距</string>
+    <string name="square_cells">使方格为正方形</string>
     <string name="stabilizer">防抖</string>
     <string name="start_custom">自定义</string>
     <string name="start_from_photo">从照片开始</string>
@@ -474,8 +522,11 @@
     <string name="start_sketch_ink_color">草稿、勾线、上色</string>
     <string name="starting_layers">初始图层</string>
     <string name="state_clipped">已剪贴</string>
+    <string name="state_editing">正在编辑</string>
     <string name="state_hidden">已隐藏</string>
     <string name="state_locked">已锁定</string>
+    <string name="state_off">关闭</string>
+    <string name="state_on">开启</string>
     <string name="strength">强度</string>
     <string name="stroke">笔触</string>
     <string name="stylus_only">仅 S Pen</string>
@@ -489,6 +540,7 @@
     <string name="symmetry">对称</string>
     <string name="symmetry_and_rulers">对称与标尺</string>
     <string name="system_default">跟随系统</string>
+    <string name="take_down_from_atelier">从画室取下</string>
     <string name="text">文字</string>
     <string name="text_note">文字会放在新图层上，之后可移动、缩放和旋转。</string>
     <string name="text_size">大小</string>
@@ -519,7 +571,10 @@
     <string name="tool_text">文字</string>
     <string name="tool_transform">变换</string>
     <string name="tool_wand">魔棒</string>
+    <string name="trace_fill">填满画布</string>
+    <string name="trace_fit">适应</string>
     <string name="try_pad_desc">试画区：在此试用画笔</string>
+    <string name="turn_off">关闭</string>
     <string name="type_value">输入精确数值</string>
     <string name="undo">撤销</string>
     <string name="ungroup">取消分组（保留图层）</string>
@@ -529,6 +584,8 @@
     <string name="unit_px">px</string>
     <string name="unlock_named">解锁%1$s</string>
     <string name="untitled">未命名</string>
+    <string name="use_mask">使用蒙版</string>
+    <string name="use_mask_desc">关闭时显示整个图层，蒙版会保留。</string>
     <string name="width">宽度</string>
     <string name="works_count">作品：%1$d</string>
 </resources>

@@ -10,8 +10,15 @@ import android.os.Environment
 import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 data class ProjectInfo(
     val id: String,
@@ -24,7 +31,7 @@ data class ProjectInfo(
 
 /**
  * Projects live in app storage, one folder each:
- * manifest.json + one PNG per layer + thumb.png.
+ * manifest.json + one PNG per layer (and per mask) + thumb.png.
  */
 object ProjectIO {
     private const val MANIFEST = "manifest.json"
@@ -37,9 +44,12 @@ object ProjectIO {
 
     fun newId(): String = UUID.randomUUID().toString()
 
+    private val idPattern = Regex("[A-Za-z0-9-]{1,64}")
+
     fun list(context: Context): List<ProjectInfo> =
         root(context).listFiles()
-            ?.filter { it.isDirectory && File(it, MANIFEST).exists() }
+            // Half-written folders (".tmp", ".import") never show up in the gallery.
+            ?.filter { it.isDirectory && it.name.matches(idPattern) && File(it, MANIFEST).exists() }
             ?.mapNotNull { d ->
                 runCatching {
                     val m = JSONObject(File(d, MANIFEST).readText())
@@ -68,7 +78,14 @@ object ProjectIO {
         doc.layers.forEachIndexed { i, layer ->
             val file = "layer_$i.png"
             File(tmp, file).outputStream().use { layer.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val maskFile = layer.mask?.let { m ->
+                "mask_$i.png".also { name -> File(tmp, name).outputStream().use { m.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            }
             layersJson.put(JSONObject().apply {
+                if (maskFile != null) {
+                    put("mask", maskFile)
+                    put("maskEnabled", layer.maskEnabled)
+                }
                 put("id", layer.id)
                 put("name", layer.name)
                 put("visible", layer.visible)
@@ -121,11 +138,12 @@ object ProjectIO {
 
     /** Only plain layer file names written by [save] are accepted (no paths). */
     private val layerFileName = Regex("layer_\\d{1,4}\\.png")
+    private val maskFileName = Regex("mask_\\d{1,4}\\.png")
     private const val MAX_LAYERS = 300
     private const val MAX_IMPORT_SIDE = 30_000
 
     fun load(context: Context, id: String): Pair<String, Document> {
-        require(id.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "bad id" }
+        require(id.matches(idPattern)) { "bad id" }
         val d = dir(context, id)
         val m = JSONObject(File(d, MANIFEST).readText())
         val width = m.getInt("width")
@@ -161,6 +179,17 @@ object ProjectIO {
             layer.alphaLocked = o.optBoolean("alphaLocked", false)
             layer.clipping = o.optBoolean("clipping", false)
             layer.folderId = o.optLong("folder", 0L)
+            // A mask is used only when its file is one of ours and has the canvas size.
+            val maskName = o.optString("mask", "")
+            if (maskName.matches(maskFileName)) {
+                val maskPath = File(d, maskName).path
+                val mb = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(maskPath, mb)
+                if (mb.outWidth == doc.width && mb.outHeight == doc.height) {
+                    layer.mask = BitmapFactory.decodeFile(maskPath, opts)?.takeIf { it.width == doc.width && it.height == doc.height }
+                    layer.maskEnabled = o.optBoolean("maskEnabled", true)
+                }
+            }
             doc.layers.add(layer)
         }
         m.optJSONArray("folders")?.let { fs ->
@@ -177,6 +206,83 @@ object ProjectIO {
         val active = m.optInt("active", doc.layers.lastIndex).coerceIn(0, doc.layers.lastIndex)
         doc.activeLayerId = doc.layers[active].id
         return m.optString("name", "Untitled") to doc
+    }
+
+    // ---------- Project files (.plume) ----------
+
+    /** Every file that may be in a project folder; anything else is never exported or imported. */
+    private val projectFileName = Regex("manifest\\.json|thumb\\.png|reference\\.png|layer_\\d{1,4}\\.png|mask_\\d{1,4}\\.png")
+    private const val MAX_IMPORT_BYTES = 1_536L * 1024 * 1024
+    private const val MAX_ENTRY_BYTES = 192L * 1024 * 1024
+    private const val MAX_MANIFEST_BYTES = 4L * 1024 * 1024
+
+    /**
+     * Writes the whole artwork (layers, masks, folders, reference) as one zip file, so it
+     * can be kept in Drive or Files and opened again later, here or on another device.
+     */
+    fun exportProjectFile(context: Context, id: String, out: OutputStream) {
+        require(id.matches(idPattern)) { "bad id" }
+        val files = dir(context, id).listFiles()?.filter { it.isFile && it.name.matches(projectFileName) }.orEmpty()
+        require(files.any { it.name == MANIFEST }) { "no manifest" }
+        ZipOutputStream(BufferedOutputStream(out)).use { zip ->
+            files.sortedBy { it.name }.forEach { f ->
+                zip.putNextEntry(ZipEntry(f.name))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /**
+     * Reads a .plume file into a new project and returns its id. The file is treated as
+     * untrusted: only known flat file names are accepted (no folders, so nothing can be
+     * written outside the project), real byte counts are capped (zip bombs), and the
+     * manifest must describe a valid canvas before the project appears in the gallery.
+     * Layer pictures are checked again by [load] when the artwork is opened.
+     */
+    fun importProjectFile(context: Context, input: InputStream): String {
+        val id = newId()
+        val tmp = File(root(context), "$id.import").apply { deleteRecursively(); mkdirs() }
+        try {
+            var total = 0L
+            var count = 0
+            val seen = HashSet<String>()
+            val buf = ByteArray(64 * 1024)
+            ZipInputStream(BufferedInputStream(input)).use { zip ->
+                while (true) {
+                    val e = zip.nextEntry ?: break
+                    count++
+                    require(count <= MAX_LAYERS * 2 + 3) { "too many files" }
+                    val name = e.name
+                    require(!e.isDirectory && name.matches(projectFileName) && seen.add(name)) { "unexpected file" }
+                    var entryBytes = 0L
+                    File(tmp, name).outputStream().use { o ->
+                        while (true) {
+                            val n = zip.read(buf)
+                            if (n < 0) break
+                            entryBytes += n
+                            total += n
+                            require(entryBytes <= MAX_ENTRY_BYTES && total <= MAX_IMPORT_BYTES) { "too large" }
+                            o.write(buf, 0, n)
+                        }
+                    }
+                }
+            }
+            val manifest = File(tmp, MANIFEST)
+            require(manifest.exists() && manifest.length() <= MAX_MANIFEST_BYTES) { "no manifest" }
+            val m = JSONObject(manifest.readText())
+            require(m.getInt("width") in 1..MAX_SIDE && m.getInt("height") in 1..MAX_SIDE) { "bad size" }
+            require(m.getJSONArray("layers").length() in 1..MAX_LAYERS) { "bad layers" }
+            val target = dir(context, id)
+            if (!tmp.renameTo(target)) {
+                tmp.copyRecursively(target, overwrite = true)
+                tmp.deleteRecursively()
+            }
+            return id
+        } catch (t: Throwable) {
+            tmp.deleteRecursively()
+            throw t
+        }
     }
 
     fun rename(context: Context, id: String, name: String) {

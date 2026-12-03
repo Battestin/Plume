@@ -69,6 +69,8 @@ class Document(val width: Int, val height: Int, val wideColor: Boolean = false) 
             val c = Layer(l.id, l.name, l.bitmap.copy(Bitmap.Config.ARGB_8888, false))
             c.props = l.props
             c.folderId = l.folderId
+            c.mask = l.mask?.copy(Bitmap.Config.ARGB_8888, false)
+            c.maskEnabled = l.maskEnabled
             d.layers.add(c)
             d.reserveId(l.id)
         }
