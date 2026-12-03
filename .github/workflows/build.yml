@@ -6,20 +6,24 @@ on:
   release:
     types: [published]
 
+# Least privilege: jobs can only read the code unless a job asks for more.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
+      # Also checks that gradle-wrapper.jar is an official, untampered Gradle file.
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build debug APK
@@ -32,12 +36,22 @@ jobs:
           name: plume-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      # When a release is published, the APK is attached to it automatically.
+  # Only this small job may write, and only when a release is published.
+  attach-to-release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plume-debug-apk
       - name: Attach APK to the release
-        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "plume-$TAG.apk"
-          gh release upload "$TAG" "plume-$TAG.apk" --clobber
+          cp app-debug.apk "plume-$TAG.apk"
+          gh release upload "$TAG" "plume-$TAG.apk" --clobber --repo "$REPO"
