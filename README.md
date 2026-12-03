@@ -1,4 +1,4 @@
-# Plume — drawing app for Android (v0.3)
+# Plume — drawing app for Android (v0.4)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 
@@ -17,14 +17,14 @@ Push this folder to a GitHub repository. The workflow in `.github/workflows/buil
 
 This code has not been compiled yet. If the first build shows errors, copy the messages from the **Build** panel and send them back for fixes.
 
-## What is in v0.1
+## Features
 
 | Area | Features |
 | --- | --- |
 | Brush studio | Create, duplicate, edit, rename, delete and reset brushes; live stroke preview and a pressure-aware try pad; saved across artworks |
 | Brushes | 14 original presets (pencil, inks, paint, airbrush, textures, pixel); pen pressure on size and opacity; size 1–500 px; opacity, flow, hardness, spacing, scatter; stabilizer 0–10; anti-alias toggle; search and categories |
 | Eraser | Uses any brush tip; the stylus eraser end erases automatically |
-| Layers | Add, duplicate, delete, merge down, clear, rename, reorder; 17 blend modes; opacity; hide/show; lock; lock transparency; clipping to the layer below; thumbnails |
+| Layers | Add, duplicate, delete, merge down, clear, rename, reorder; 17 blend modes; opacity; hide/show; lock; lock transparency; clipping to the layer below; folders; select several layers to delete, hide, show or move at once |
 | Color | Square or hue-ring triangle picker (switch inside the Color panel or in Settings), saturation/brightness square, hue/saturation/brightness sliders, hex input, primary and secondary color with swap, recent colors, palette, eyedropper |
 | Fill | Flood fill with tolerance, current layer or all layers, edge cover; fill or erase a selection |
 | Gradient | Linear, color-to-transparent or primary-to-secondary, respects the selection |
@@ -32,7 +32,9 @@ This code has not been compiled yet. If the first build shows errors, copy the m
 | Transform | Move, scale, rotate, flip horizontal/vertical, rotate 90°, apply or cancel; works on the selection or the whole layer |
 | Assist | Symmetry (left-right, top-bottom, four-way, radial 2–16); straight-line ruler with 15° snap; parallel-line ruler |
 | Canvas | Pinch zoom, pan, rotate (snaps level near 0°); two-finger tap undo, three-finger tap redo; palm rejection while the stylus draws; "stylus only" mode; flip view; fit to screen; brush cursor on stylus hover |
-| Files | Gallery with thumbnails; new canvas presets or custom size up to 4096 px; autosave when leaving or switching apps; export PNG to Pictures/Plume; import an image as a layer |
+| Atelier | Illustrated backyard studio as the home screen (spring afternoon by day, summer night in dark mode, or the season of your region); tap the wall for the framed gallery, tap the easel for a new canvas |
+| New canvas | Drag the corners to resize; size in px, mm, cm or in at 72–600 DPI; presets and saved sizes; white, transparent, colored, kraft or watercolor paper; lined, grid or dotted paper; start from a photo; starting layers; Display P3 wide color; time-lapse per artwork |
+| Files | Autosave when leaving or switching apps and every 2 minutes; export PNG/JPG to Pictures/Plume; share; import an image as a layer |
 | Settings | Language (system default, English, Português (Brasil), Español, Français, Deutsch, Italiano, 日本語, 简体中文), S Pen only, palm rejection, color picker style, left-handed layout, haptics |
 | Feedback | Every action shows a short status pill (e.g. "Clipped to the layer below"), toggles animate and show their state, tapping outside a panel closes it, brush size previews on the canvas while the slider moves |
 | History | Undo/redo for strokes, fills, transforms, selections and layer changes (256 MB budget, 100 steps) |
@@ -59,12 +61,14 @@ app/src/main/java/app/plume/draw/
     Transform.kt           floating pixels for the Transform tool
     History.kt             undo/redo entries
     ProjectIO.kt           project files, PNG export, image import
+    CanvasSpec.kt          new-canvas options, paper, starting layers, saved sizes
   ui/editor/               canvas view, controller, toolbar, panels
-  ui/gallery/              gallery and new-canvas dialog
+  ui/atelier/              the illustrated atelier scene, palettes and seasons
+  ui/gallery/              atelier home, gallery wall, new-canvas screen
   ui/theme/                colors (light and dark)
 ```
 
 ## Known limits and next steps
 
 - Rendering uses the CPU. Very large canvases (4096 px) with many layers may lag; the next step is a GPU (OpenGL/Vulkan) compositor.
-- Not yet built: text tool, filters, perspective rulers, layer folders, custom brush import, PSD export, animation, and cloud features.
+- Not yet built: custom brush import, PSD export, animation, and cloud features.

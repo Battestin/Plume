@@ -86,6 +86,8 @@ object ProjectIO {
             put("name", name)
             put("width", doc.width)
             put("height", doc.height)
+            put("wideColor", doc.wideColor)
+            put("timelapse", doc.recordTimelapse)
             put("active", doc.activeIndex)
             put("layers", layersJson)
             put("folders", JSONArray().apply {
@@ -130,12 +132,14 @@ object ProjectIO {
         val height = m.getInt("height")
         // A damaged or tampered file must never crash the app or exhaust memory.
         require(width in 1..MAX_SIDE && height in 1..MAX_SIDE) { "bad size" }
-        val doc = Document(width, height)
+        val doc = Document(width, height, m.optBoolean("wideColor", false))
+        doc.recordTimelapse = m.optBoolean("timelapse", true)
         val arr = m.getJSONArray("layers")
         require(arr.length() <= MAX_LAYERS) { "too many layers" }
         val opts = BitmapFactory.Options().apply {
             inMutable = true
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredColorSpace = doc.colorSpace
         }
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
@@ -268,6 +272,24 @@ object ProjectIO {
             null
         }
     }
+
+    /** Reads only the size of a picked image (no pixels are decoded); null if it is not a usable image. */
+    fun imageSize(context: Context, uri: Uri): Pair<Int, Int>? {
+        var size: Pair<Int, Int>? = null
+        try {
+            val src = ImageDecoder.createSource(context.contentResolver, uri)
+            ImageDecoder.decodeBitmap(src) { _, info, _ ->
+                if (info.mimeType.startsWith("image/")) size = info.size.width to info.size.height
+                throw HeaderOnly()
+            }
+        } catch (_: HeaderOnly) {
+        } catch (_: Exception) {
+            return null
+        }
+        return size?.takeIf { (w, h) -> w in 1..MAX_IMPORT_SIDE && h in 1..MAX_IMPORT_SIDE }
+    }
+
+    private class HeaderOnly : RuntimeException()
 
     /** Decodes an image the user picked, scaled down to fit inside maxW x maxH. */
     fun decodeImport(context: Context, uri: Uri, maxW: Int, maxH: Int): Bitmap {

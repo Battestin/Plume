@@ -4,4 +4,5 @@
     <include domain="sharedpref" path="settings.xml" requireFlags="clientSideEncryption" />
     <include domain="file" path="brushes.json" requireFlags="clientSideEncryption" />
     <include domain="file" path="palettes.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="canvas_presets.json" requireFlags="clientSideEncryption" />
 </full-backup-content>

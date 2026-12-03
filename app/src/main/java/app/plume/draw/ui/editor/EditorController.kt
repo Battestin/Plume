@@ -181,6 +181,16 @@ class EditorController(
     /** Color being picked by holding still on the canvas (shown as a loupe). */
     var holdPickColor by mutableStateOf<Int?>(null)
 
+    /** Time-lapse recording for this artwork (chosen at creation, can be changed later). */
+    var recordTimelapse by mutableStateOf(doc.recordTimelapse)
+        internal set
+
+    fun updateRecordTimelapse(on: Boolean) {
+        recordTimelapse = on
+        doc.recordTimelapse = on
+        markModified()
+    }
+
     /** Called after every change that is worth a time-lapse frame. */
     var onCommit: (() -> Unit)? = null
 
@@ -201,12 +211,12 @@ class EditorController(
         internal set
 
     // ---------- rendering ----------
-    val compositor = Compositor(doc.width, doc.height)
+    val compositor = Compositor(doc.width, doc.height, doc.colorSpace)
     internal val history = History()
-    internal val strokeBuffer = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+    internal val strokeBuffer = doc.createBlankBitmap()
     internal val strokeCanvas = Canvas(strokeBuffer)
     internal val stroke = StrokeRenderer(strokeBuffer)
-    internal val scratch = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+    internal val scratch = doc.createBlankBitmap()
     internal val scratchCanvas = Canvas(scratch)
     internal val fullRect = Rect(0, 0, doc.width, doc.height)
     internal val renderRect = Rect()

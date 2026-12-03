@@ -14,10 +14,11 @@ object CanvasOps {
     private val filter = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
     private fun rebuild(src: Document, w: Int, h: Int, draw: (Canvas, Bitmap) -> Unit): Document {
-        val out = Document(w, h)
+        val out = Document(w, h, src.wideColor)
+        out.recordTimelapse = src.recordTimelapse
         for (l in src.layers) {
             out.reserveId(l.id)
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val bmp = out.createBlankBitmap()
             draw(Canvas(bmp), l.bitmap)
             val nl = Layer(l.id, l.name, bmp)
             nl.props = l.props
@@ -52,7 +53,7 @@ object CanvasOps {
 
     /** Mirror of one layer, used for the undoable "flip canvas". */
     fun flipped(b: Bitmap, horizontal: Boolean): Bitmap {
-        val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
+        val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888, true, b.colorSpace ?: android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
         val m = Matrix()
         if (horizontal) { m.postScale(-1f, 1f); m.postTranslate(b.width.toFloat(), 0f) }
         else { m.postScale(1f, -1f); m.postTranslate(0f, b.height.toFloat()) }

@@ -573,12 +573,15 @@ private fun BoxScope.PanelHost(
     vm: AppViewModel,
     onShare: (ProjectIO.ImageFormat) -> Unit,
 ) {
+    var lastPanel by remember { mutableStateOf(Panel.LAYERS) }
+    if (c.panel != Panel.NONE) lastPanel = c.panel
     val m = if (wide) {
         Modifier
             .align(if (railOnRight) Alignment.TopStart else Alignment.TopEnd)
             .statusBarsPadding()
             .padding(top = 64.dp, start = 12.dp, end = 12.dp, bottom = 12.dp)
-            .width(380.dp)
+            // The layers list gets a little more room on tablets.
+            .width(if (lastPanel == Panel.LAYERS) 430.dp else 380.dp)
             .fillMaxHeight(0.86f)
     } else {
         Modifier
@@ -598,8 +601,6 @@ private fun BoxScope.PanelHost(
     } else {
         fadeOut() + slideOutVertically { it / 4 }
     }
-    var lastPanel by remember { mutableStateOf(Panel.LAYERS) }
-    if (c.panel != Panel.NONE) lastPanel = c.panel
     AnimatedVisibility(visible = c.panel != Panel.NONE, modifier = m, enter = enter, exit = exit) {
         val inner = Modifier.fillMaxWidth()
         when (lastPanel) {

@@ -49,7 +49,7 @@ internal fun EditorController.previewAdjust(v: AdjustValues) {
         // Outside the selection stays original; inside gets the adjusted pixels.
         c.drawBitmap(s.original, 0f, 0f, Paint().apply { blendMode = BlendMode.SRC })
         c.drawBitmap(sel.mask, 0f, 0f, Paint().apply { blendMode = BlendMode.DST_OUT })
-        val temp = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+        val temp = doc.createBlankBitmap()
         val tc = Canvas(temp)
         tc.drawBitmap(src, 0f, 0f, paint)
         tc.drawBitmap(sel.mask, 0f, 0f, Paint().apply { blendMode = BlendMode.DST_IN })

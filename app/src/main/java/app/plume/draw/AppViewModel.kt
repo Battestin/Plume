@@ -10,7 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.plume.draw.engine.CanvasFactory
 import app.plume.draw.engine.CanvasOps
+import app.plume.draw.engine.CanvasSpec
+import app.plume.draw.engine.StartNames
 import app.plume.draw.engine.Compositor
 import app.plume.draw.engine.Document
 import app.plume.draw.engine.ProjectIO
@@ -27,6 +30,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** What to do with the photo a new canvas starts from. */
+enum class PhotoUse(val labelRes: Int) {
+    LAYER(R.string.photo_as_layer), REFERENCE(R.string.photo_as_reference), BOTH(R.string.photo_as_both)
+}
 
 /** Canvas changes that make a new canvas size. */
 sealed interface CanvasChange {
@@ -81,7 +89,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Takes a time-lapse frame shortly after a change (several quick changes make one frame). */
     private fun scheduleFrame(c: EditorController) {
-        if (!AppSettings.recordTimelapse) return
+        if (!c.recordTimelapse) return
         frameJob?.cancel()
         frameJob = viewModelScope.launch {
             delay(400)
@@ -91,14 +99,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun create(name: String, width: Int, height: Int, paperName: String, firstLayerName: String) {
-        val w = width.coerceIn(16, ProjectIO.MAX_SIDE)
-        val h = height.coerceIn(16, ProjectIO.MAX_SIDE)
+    /**
+     * Creates a canvas from the choices on the new-canvas screen. When [photo] is set, the
+     * picture is added as a layer and/or opened as the reference.
+     */
+    fun create(spec: CanvasSpec, names: StartNames, photo: Uri? = null, photoUse: PhotoUse = PhotoUse.LAYER) {
+        val w = spec.width.coerceIn(16, ProjectIO.MAX_SIDE)
+        val h = spec.height.coerceIn(16, ProjectIO.MAX_SIDE)
         loading = true
         viewModelScope.launch {
             try {
-                val doc = withContext(Dispatchers.Default) { Document.blank(w, h, paperName, firstLayerName) }
-                val c = EditorController(doc, ProjectIO.newId(), name.ifBlank { "Untitled" }, viewModelScope)
+                val asLayer = photo != null && photoUse != PhotoUse.REFERENCE
+                val asReference = photo != null && photoUse != PhotoUse.LAYER
+                val layerPhoto = if (asLayer) {
+                    withContext(Dispatchers.IO) { runCatching { ProjectIO.decodeImport(ctx, photo!!, w, h) }.getOrNull() }
+                } else null
+                val refPhoto = if (asReference) {
+                    withContext(Dispatchers.IO) { runCatching { ProjectIO.decodeImport(ctx, photo!!, 2048, 2048) }.getOrNull() }
+                } else null
+                if (photo != null && layerPhoto == null && refPhoto == null) galleryMessage = UiText(R.string.msg_import_failed)
+                val doc = withContext(Dispatchers.Default) {
+                    CanvasFactory.build(spec.copy(width = w, height = h), names, layerPhoto)
+                }
+                layerPhoto?.recycle()
+                val c = EditorController(doc, ProjectIO.newId(), spec.name.ifBlank { "Untitled" }, viewModelScope)
+                if (refPhoto != null) {
+                    c.reference = refPhoto
+                    c.referenceMode = app.plume.draw.ui.editor.ReferenceMode.FLOATING
+                }
                 attach(c)
                 save(c, force = true)
             } catch (e: OutOfMemoryError) {
@@ -216,7 +244,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val uri = withContext(Dispatchers.IO) {
                 runCatching {
                     val (name, doc) = ProjectIO.load(ctx, id)
-                    val comp = Compositor(doc.width, doc.height)
+                    val comp = Compositor(doc.width, doc.height, doc.colorSpace)
                     comp.render(doc.layers, null, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { it.bitmap }
                     shareImageFile(comp.output, name, o)
                 }.getOrNull()
@@ -322,7 +350,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val (name, doc) = ProjectIO.load(ctx, id)
-                    val comp = Compositor(doc.width, doc.height)
+                    val comp = Compositor(doc.width, doc.height, doc.colorSpace)
                     comp.render(doc.layers, null, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { it.bitmap }
                     ProjectIO.exportImage(ctx, comp.output, name, format) != null
                 }.getOrDefault(false)

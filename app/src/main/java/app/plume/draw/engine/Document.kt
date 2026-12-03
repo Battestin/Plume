@@ -3,12 +3,20 @@ package app.plume.draw.engine
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorSpace
 
 /**
  * A drawing document: a fixed-size canvas with an ordered stack of layers.
  * layers[0] is the bottom layer.
  */
-class Document(val width: Int, val height: Int) {
+class Document(val width: Int, val height: Int, val wideColor: Boolean = false) {
+    /** sRGB, or Display P3 for artworks created with wide color. */
+    val colorSpace: ColorSpace
+        get() = ColorSpace.get(if (wideColor) ColorSpace.Named.DISPLAY_P3 else ColorSpace.Named.SRGB)
+
+    /** Whether this artwork records time-lapse frames (chosen when it was created). */
+    var recordTimelapse: Boolean = true
+
     val layers = mutableListOf<Layer>()
     val folders = mutableListOf<Folder>()
     var activeLayerId: Long = -1L
@@ -27,8 +35,11 @@ class Document(val width: Int, val height: Int) {
         if (id >= nextId) nextId = id + 1
     }
 
-    fun createBlankBitmap(): Bitmap =
-        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    fun createBlankBitmap(): Bitmap = newBitmap(width, height)
+
+    /** A transparent bitmap in this artwork's color space. */
+    fun newBitmap(w: Int, h: Int): Bitmap =
+        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, true, colorSpace)
 
     fun createLayer(name: String): Layer = Layer(newId(), name, createBlankBitmap())
 
@@ -52,7 +63,8 @@ class Document(val width: Int, val height: Int) {
 
     /** Independent copy of all layers and folders, for saving in the background. */
     fun snapshot(): Document {
-        val d = Document(width, height)
+        val d = Document(width, height, wideColor)
+        d.recordTimelapse = recordTimelapse
         layers.forEach { l ->
             val c = Layer(l.id, l.name, l.bitmap.copy(Bitmap.Config.ARGB_8888, false))
             c.props = l.props

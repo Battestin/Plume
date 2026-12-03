@@ -1,6 +1,19 @@
 package app.plume.draw.ui.editor
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Slider
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -84,69 +97,148 @@ import app.plume.draw.engine.LayerBlendMode
 import app.plume.draw.engine.LayerProps
 import kotlin.math.roundToInt
 
+private enum class LayersPage { LIST, OPTIONS }
+
+/**
+ * The layers panel. The list gets most of the room; under it sits a slim bar with the
+ * active layer's blend mode, opacity and quick actions, and "More" opens a full page of
+ * layer options. "Select" (or a long press on a row) switches to picking several layers
+ * to delete, hide, show or move into a folder at once.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
     // Reading the version refreshes this panel after any layer change.
     @Suppress("UNUSED_VARIABLE") val version = c.layersVersion
     var renaming by remember { mutableStateOf<Layer?>(null) }
+    var page by remember { mutableStateOf(LayersPage.LIST) }
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<Long>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val haptic = rememberHaptic()
+    val scheme = MaterialTheme.colorScheme
 
+    // Forget picks of layers that no longer exist (after undo, delete, merge).
+    val existing = c.doc.layers.map { it.id }.toSet()
+    if (!existing.containsAll(selected)) selected = selected intersect existing
+    fun exitSelection() { selecting = false; selected = emptySet() }
+    BackHandler(enabled = selecting || page == LayersPage.OPTIONS) {
+        if (selecting) exitSelection() else page = LayersPage.LIST
+    }
+
+    val optionsFor = c.activeLayer.takeIf { page == LayersPage.OPTIONS }
     PanelSurface(
-        title = stringResource(R.string.layers),
+        title = stringResource(if (optionsFor != null) R.string.layer_options else R.string.layers),
         onClose = { c.panel = Panel.NONE },
         modifier = modifier,
         actions = {
-            IconButton(onClick = { haptic(); c.addLayer() }) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_layer))
+            if (optionsFor == null) {
+                if (selecting) {
+                    val all = selected.size == c.doc.layers.size
+                    TextButton(onClick = { haptic(); selected = if (all) emptySet() else existing }) {
+                        Text(stringResource(if (all) R.string.select_none else R.string.select_all))
+                    }
+                    TextButton(onClick = { exitSelection() }) { Text(stringResource(R.string.done)) }
+                } else {
+                    IconButton(onClick = { haptic(); selecting = true; selected = setOf(c.doc.activeLayerId) }) {
+                        Icon(Icons.Outlined.Checklist, contentDescription = stringResource(R.string.select_layers))
+                    }
+                    IconButton(onClick = { haptic(); c.addLayer() }) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_layer))
+                    }
+                }
             }
         },
     ) {
-        // Rows top to bottom; a folder header sits above the first layer of each folder run.
-        val rows = buildList<Any> {
-            var lastFolder = 0L
-            for (layer in c.doc.layers.asReversed()) {
-                val folder = c.doc.folderById(layer.folderId)
-                if (folder != null && folder.id != lastFolder) add(folder)
-                lastFolder = folder?.id ?: 0L
-                if (folder == null || !folder.collapsed) add(layer)
-            }
-        }
-        LazyColumn(
-            Modifier.heightIn(max = 360.dp).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(rows, key = { if (it is Layer) "l${it.id}" else "f${(it as Folder).id}${rows.indexOf(it)}" }) { row ->
-                if (row is Folder) {
-                    FolderRow(c, row)
-                    return@items
+        if (optionsFor != null) {
+            val active = optionsFor
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { page = LayersPage.LIST }) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back_to_layers))
                 }
-                val layer = row as Layer
-                LayerRow(
-                    inFolder = layer.folderId != 0L,
-                    layer = layer,
-                    active = layer.id == c.doc.activeLayerId,
-                    onSelect = { haptic(); c.setActiveLayer(layer.id) },
-                    onToggleVisible = {
-                        haptic()
-                        val before = layer.props
-                        c.commitLayerProps(layer.id, before, before.copy(visible = !before.visible))
-                    },
-                    onToggleLock = {
-                        haptic()
-                        val before = layer.props
-                        c.commitLayerProps(layer.id, before, before.copy(locked = !before.locked))
-                    },
-                )
+                Text(active.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        c.activeLayer?.let { active ->
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 ActiveLayerProperties(c, active, onRename = { renaming = active })
             }
+        } else {
+            // Rows top to bottom; a folder header sits above the first layer of each folder run.
+            val rows = buildList<Any> {
+                var lastFolder = 0L
+                for (layer in c.doc.layers.asReversed()) {
+                    val folder = c.doc.folderById(layer.folderId)
+                    if (folder != null && folder.id != lastFolder) add(folder)
+                    lastFolder = folder?.id ?: 0L
+                    if (folder == null || !folder.collapsed) add(layer)
+                }
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(rows, key = { if (it is Layer) "l${it.id}" else "f${(it as Folder).id}${rows.indexOf(it)}" }) { row ->
+                    if (row is Folder) {
+                        FolderRow(c, row, selecting) { folderId ->
+                            val inFolder = c.doc.layers.filter { it.folderId == folderId }.map { it.id }.toSet()
+                            selected = if (selected.containsAll(inFolder)) selected - inFolder else selected + inFolder
+                        }
+                        return@items
+                    }
+                    val layer = row as Layer
+                    LayerRow(
+                        inFolder = layer.folderId != 0L,
+                        layer = layer,
+                        active = layer.id == c.doc.activeLayerId,
+                        selecting = selecting,
+                        checked = layer.id in selected,
+                        onSelect = {
+                            haptic()
+                            if (selecting) selected = if (layer.id in selected) selected - layer.id else selected + layer.id
+                            else c.setActiveLayer(layer.id)
+                        },
+                        onLongPress = {
+                            haptic()
+                            if (!selecting) { selecting = true; selected = setOf(layer.id) }
+                        },
+                        onToggleVisible = {
+                            haptic()
+                            val before = layer.props
+                            c.commitLayerProps(layer.id, before, before.copy(visible = !before.visible))
+                        },
+                        onToggleLock = {
+                            haptic()
+                            val before = layer.props
+                            c.commitLayerProps(layer.id, before, before.copy(locked = !before.locked))
+                        },
+                    )
+                }
+            }
+            HorizontalDivider(color = scheme.outlineVariant)
+            if (selecting) {
+                SelectionBar(c, selected, onDelete = { confirmDelete = true }, onDone = { exitSelection() })
+            } else {
+                c.activeLayer?.let { active -> QuickBar(c, active, onMore = { page = LayersPage.OPTIONS }) }
+        }
         }
     }
 
+    if (confirmDelete) {
+        val n = selected.size
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_layers_title, n)) },
+            text = { Text(stringResource(R.string.delete_layers_desc)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    c.deleteLayers(selected)
+                    exitSelection()
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     renaming?.let { layer ->
         RenameDialog(
             title = stringResource(R.string.rename_layer),
@@ -161,21 +253,142 @@ fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
     }
 }
 
+/** The active layer's blend mode and opacity, plus the actions used most, in two slim rows. */
+@Composable
+private fun QuickBar(c: EditorController, layer: Layer, onMore: () -> Unit) {
+    var blendOpen by remember { mutableStateOf(false) }
+    var opacityStart by remember(layer.id) { mutableStateOf<LayerProps?>(null) }
+    val scheme = MaterialTheme.colorScheme
+    val opacityLabel = stringResource(R.string.opacity)
+    val count = c.doc.layers.size
+    val index = c.doc.activeIndex
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                OutlinedButton(onClick = { blendOpen = true }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                    Text(stringResource(layer.blendMode.labelRes), maxLines = 1)
+                }
+                BlendMenu(blendOpen, layer, onDismiss = { blendOpen = false }) { mode ->
+                    blendOpen = false
+                    val before = layer.props
+                    c.commitLayerProps(layer.id, before, before.copy(blendMode = mode))
+                }
+            }
+            Slider(
+                value = layer.opacity,
+                onValueChange = { v ->
+                    if (opacityStart == null) opacityStart = layer.props
+                    c.previewLayerProps(layer.id, layer.props.copy(opacity = v))
+                },
+                onValueChangeFinished = {
+                    val start = opacityStart
+                    if (start != null) c.commitLayerProps(layer.id, start, layer.props)
+                    opacityStart = null
+                },
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp).semantics { contentDescription = opacityLabel },
+            )
+            Text("${(layer.opacity * 100).roundToInt()}%", fontWeight = FontWeight.SemiBold, modifier = Modifier.width(44.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { c.moveLayer(up = true) }, enabled = index < count - 1) {
+                Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up))
+            }
+            IconButton(onClick = { c.moveLayer(up = false) }, enabled = index > 0) {
+                Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down))
+            }
+            IconButton(onClick = { c.duplicateLayer() }) {
+                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.duplicate))
+            }
+            IconButton(onClick = { c.mergeDown() }, enabled = index > 0) {
+                Icon(Icons.Outlined.MergeType, contentDescription = stringResource(R.string.merge_down))
+            }
+            IconButton(onClick = { c.deleteLayer() }, enabled = count > 1) {
+                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete), tint = if (count > 1) scheme.error else scheme.onSurface.copy(alpha = 0.38f))
+            }
+            TextButton(onClick = onMore) {
+                Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.more), modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+    }
+}
+
+/** Actions for the picked layers. */
+@Composable
+private fun SelectionBar(c: EditorController, selected: Set<Long>, onDelete: () -> Unit, onDone: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var folderOpen by remember { mutableStateOf(false) }
+    val n = selected.size
+    val any = n > 0
+    val all = n >= c.doc.layers.size
+    val newName = stringResource(R.string.folder_n, c.doc.folders.size + 1)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Text(
+            if (all) stringResource(R.string.keep_one_layer) else stringResource(R.string.n_selected, n),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (all) scheme.error else scheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            ActionTile(Icons.Outlined.VisibilityOff, stringResource(R.string.hide), { c.setLayersVisible(selected, false) }, enabled = any)
+            ActionTile(Icons.Outlined.Visibility, stringResource(R.string.show), { c.setLayersVisible(selected, true) }, enabled = any)
+            Box {
+                ActionTile(Icons.Outlined.FolderIcon, stringResource(R.string.folder), { folderOpen = true }, enabled = any)
+                DropdownMenu(expanded = folderOpen, onDismissRequest = { folderOpen = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.new_folder_with_selected)) }, onClick = {
+                        folderOpen = false; c.newFolderFromLayers(selected, newName); onDone()
+                    })
+                    c.doc.folders.forEach { f ->
+                        DropdownMenuItem(text = { Text(stringResource(R.string.move_to_folder, f.name)) }, onClick = {
+                            folderOpen = false; c.moveLayersToFolder(selected, f.id); onDone()
+                        })
+                    }
+                    if (c.doc.layers.any { it.id in selected && it.folderId != 0L }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_folder)) }, onClick = {
+                            folderOpen = false; c.moveLayersToFolder(selected, 0L); onDone()
+                        })
+                    }
+                }
+            }
+            ActionTile(Icons.Outlined.Delete, stringResource(R.string.delete), onDelete, enabled = any && !all, destructive = true)
+        }
+    }
+}
+
+@Composable
+private fun BlendMenu(open: Boolean, layer: Layer, onDismiss: () -> Unit, onPick: (LayerBlendMode) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        LayerBlendMode.entries.forEach { mode ->
+            DropdownMenuItem(
+                text = { Text(stringResource(mode.labelRes), fontWeight = if (mode == layer.blendMode) FontWeight.SemiBold else FontWeight.Normal) },
+                trailingIcon = { if (mode == layer.blendMode) Icon(Icons.Filled.Check, contentDescription = null, tint = scheme.primary) },
+                onClick = { onPick(mode) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LayerRow(
     inFolder: Boolean,
     layer: Layer,
     active: Boolean,
+    selecting: Boolean,
+    checked: Boolean,
     onSelect: () -> Unit,
+    onLongPress: () -> Unit,
     onToggleVisible: () -> Unit,
     onToggleLock: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (active) scheme.primary.copy(alpha = 0.16f) else Color.Transparent, label = "rowBg")
-    val ring by animateColorAsState(if (active) scheme.primary else Color.Transparent, label = "rowRing")
+    val highlight = if (selecting) checked else active
+    val bg by animateColorAsState(if (highlight) scheme.primary.copy(alpha = 0.16f) else Color.Transparent, label = "rowBg")
+    val ring by animateColorAsState(if (highlight) scheme.primary else Color.Transparent, label = "rowRing")
     val contentAlpha by animateFloatAsState(if (layer.visible) 1f else 0.45f, label = "rowAlpha")
     val thumb = remember(layer.id, layer.contentVersion, layer.bitmap) {
-        val s = 112f / maxOf(layer.bitmap.width, layer.bitmap.height)
+        val s = 144f / maxOf(layer.bitmap.width, layer.bitmap.height)
         Bitmap.createScaledBitmap(
             layer.bitmap,
             (layer.bitmap.width * s).roundToInt().coerceAtLeast(1),
@@ -186,70 +399,69 @@ private fun LayerRow(
     val hiddenWord = stringResource(R.string.state_hidden)
     val lockedWord = stringResource(R.string.state_locked)
     val clippedWord = stringResource(R.string.state_clipped)
+    val selectLabel = stringResource(R.string.select_layers)
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(bg)
             .border(1.5.dp, ring, RoundedCornerShape(12.dp))
             .semantics {
-                selected = active
+                if (selecting) {
+                    role = Role.Checkbox
+                    toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                } else {
+                    selected = active
+                }
                 stateDescription = listOfNotNull(
                     hiddenWord.takeIf { !layer.visible },
                     lockedWord.takeIf { layer.locked },
                     clippedWord.takeIf { layer.clipping },
                 ).joinToString(", ")
             }
-            .clickable(role = Role.Button, onClick = onSelect)
-            .padding(start = if (inFolder) 24.dp else 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            .combinedClickable(onClick = onSelect, onLongClick = onLongPress, onLongClickLabel = selectLabel)
+            .padding(start = if (inFolder) 22.dp else 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selecting) {
+            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(end = 6.dp))
+        }
         if (layer.clipping) {
             // Clipped layers are indented with an arrow pointing at the layer they clip to.
-            Icon(
-                Icons.Outlined.SubdirectoryArrowRight,
-                contentDescription = null,
-                tint = scheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
+            Icon(Icons.Outlined.SubdirectoryArrowRight, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
         }
         Box(
-            Modifier.size(56.dp, 42.dp).alpha(contentAlpha).clip(RoundedCornerShape(6.dp)).background(Color(0xFFE6E6E6)),
+            Modifier.size(64.dp, 48.dp).alpha(contentAlpha).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE6E6E6))
+                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp)),
         ) {
             Image(thumb, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize())
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp).alpha(contentAlpha)) {
-            Text(
-                layer.name,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(layer.name, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "${stringResource(layer.blendMode.labelRes)} · ${(layer.opacity * 100).roundToInt()}%",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1,
                 )
-                if (layer.alphaLocked) {
-                    Icon(Icons.Outlined.FilterNone, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(14.dp))
-                }
+                if (layer.alphaLocked) Icon(Icons.Outlined.FilterNone, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(14.dp))
             }
         }
-        IconButton(onClick = onToggleLock) {
-            Icon(
-                if (layer.locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                contentDescription = stringResource(if (layer.locked) R.string.unlock_named else R.string.lock_named, layer.name),
-                tint = if (layer.locked) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.6f),
-            )
-        }
-        IconButton(onClick = onToggleVisible) {
-            Icon(
-                if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                contentDescription = stringResource(if (layer.visible) R.string.hide_named else R.string.show_named, layer.name),
-                tint = if (layer.visible) scheme.onSurface else scheme.onSurfaceVariant,
-            )
+        if (!selecting) {
+            IconButton(onClick = onToggleLock) {
+                Icon(
+                    if (layer.locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                    contentDescription = stringResource(if (layer.locked) R.string.unlock_named else R.string.lock_named, layer.name),
+                    tint = if (layer.locked) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                )
+            }
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    if (layer.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    contentDescription = stringResource(if (layer.visible) R.string.hide_named else R.string.show_named, layer.name),
+                    tint = if (layer.visible) scheme.onSurface else scheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -259,32 +471,16 @@ private fun LayerRow(
 private fun ActiveLayerProperties(c: EditorController, layer: Layer, onRename: () -> Unit) {
     var blendOpen by remember { mutableStateOf(false) }
     var opacityStart by remember(layer.id) { mutableStateOf<LayerProps?>(null) }
-    val scheme = MaterialTheme.colorScheme
 
     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             Text(stringResource(R.string.blend_mode), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(100.dp))
             Box {
                 OutlinedButton(onClick = { blendOpen = true }) { Text(stringResource(layer.blendMode.labelRes)) }
-                DropdownMenu(expanded = blendOpen, onDismissRequest = { blendOpen = false }) {
-                    LayerBlendMode.entries.forEach { mode ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(mode.labelRes),
-                                    fontWeight = if (mode == layer.blendMode) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                            },
-                            trailingIcon = {
-                                if (mode == layer.blendMode) Icon(Icons.Filled.Check, contentDescription = null, tint = scheme.primary)
-                            },
-                            onClick = {
-                                blendOpen = false
-                                val before = layer.props
-                                c.commitLayerProps(layer.id, before, before.copy(blendMode = mode))
-                            },
-                        )
-                    }
+                BlendMenu(blendOpen, layer, onDismiss = { blendOpen = false }) { mode ->
+                    blendOpen = false
+                    val before = layer.props
+                    c.commitLayerProps(layer.id, before, before.copy(blendMode = mode))
                 }
             }
         }
@@ -356,7 +552,7 @@ fun RenameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfir
 }
 
 @Composable
-private fun FolderRow(c: EditorController, f: Folder) {
+private fun FolderRow(c: EditorController, f: Folder, selecting: Boolean = false, onToggleSelect: (Long) -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -366,8 +562,12 @@ private fun FolderRow(c: EditorController, f: Folder) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(scheme.surfaceVariant.copy(alpha = 0.6f))
-            .clickable(role = Role.Button, onClickLabel = stringResource(if (f.collapsed) R.string.expand else R.string.collapse)) {
-                haptic(); c.updateFolder(f.copy(collapsed = !f.collapsed), withHistory = false)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(if (selecting) R.string.select_folder_layers else if (f.collapsed) R.string.expand else R.string.collapse),
+            ) {
+                haptic()
+                if (selecting) onToggleSelect(f.id) else c.updateFolder(f.copy(collapsed = !f.collapsed), withHistory = false)
             }
             .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,

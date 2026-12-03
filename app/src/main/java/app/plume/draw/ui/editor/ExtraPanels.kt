@@ -128,7 +128,7 @@ fun CanvasPanel(
             SectionLabel(stringResource(R.string.timelapse))
             OptionRow(
                 Icons.Outlined.Movie, stringResource(R.string.record_timelapse), stringResource(R.string.record_timelapse_desc, frameCount),
-                AppSettings.recordTimelapse, { AppSettings.updateRecordTimelapse(it) },
+                c.recordTimelapse, { c.updateRecordTimelapse(it) },
             )
             if (videoProgress != null) {
                 Text(stringResource(R.string.making_video, (videoProgress * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)

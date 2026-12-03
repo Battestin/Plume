@@ -138,6 +138,13 @@ class SelectionEntry(val before: Selection?, val after: Selection?) : HistoryEnt
     override fun redo(doc: Document, ctx: HistoryContext) { ctx.selection = after?.copy() }
 }
 
+/** Which layer is active, restored on undo (used with multi-layer changes). */
+class ActiveLayerEntry(val before: Long, val after: Long) : HistoryEntry {
+    override val bytes: Long get() = 16
+    override fun undo(doc: Document, ctx: HistoryContext) { doc.activeLayerId = before }
+    override fun redo(doc: Document, ctx: HistoryContext) { doc.activeLayerId = after }
+}
+
 /** Several entries that undo and redo together. */
 class GroupEntry(val entries: List<HistoryEntry>) : HistoryEntry {
     override val bytes: Long get() = entries.sumOf { it.bytes }

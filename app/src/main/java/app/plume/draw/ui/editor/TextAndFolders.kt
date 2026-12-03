@@ -52,7 +52,7 @@ fun EditorController.addText(text: String, font: TextFont, sizePx: Float, bold: 
 
 // ======================= Folders =======================
 
-private fun EditorController.structural(change: () -> Unit) {
+internal fun EditorController.structural(change: () -> Unit) {
     val before = doc.structure()
     change()
     val after = doc.structure()

@@ -11,13 +11,29 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 ## Publish
 
 1. **Releases › Draft a new release**.
-2. **Choose a tag**: type the new tag (for example `v0.3.0`) and pick **Create new tag on publish**.
+2. **Choose a tag**: type the new tag (for example `v0.4.0`) and pick **Create new tag on publish**.
 3. **Target**: `main` (or the exact commit for an older version).
-4. **Release title**: `Plume v0.3.0`.
+4. **Release title**: `Plume v0.4.0`.
 5. Paste the notes, then **Publish release**.
-6. Wait about 5–10 minutes: `plume-v0.3.0.apk` appears under **Assets**.
+6. Wait about 5–10 minutes: `plume-v0.4.0.apk` appears under **Assets**.
 
 ## Release notes
+
+### v0.4.0
+
+**New**
+- The atelier home is now an illustrated backyard studio: ivory boiserie, oak parquet, French doors to the garden, brass picture lights. Your three latest works hang on the wall.
+- Tap the wall to step into the gallery, where every work hangs framed and lit. Tap the easel to start a canvas.
+- Light mode is a spring afternoon and dark mode a warm summer night. In Settings › Atelier seasons, the scene can follow your region's season (from the date and time zone, no location access) or stay in one season.
+- New canvas screen: drag the canvas corners to resize (with snapping to common proportions), type the size in px, mm, cm or in at 72–600 DPI, or pick a preset. Save your own sizes.
+- Canvas options: white, transparent, colored, kraft or watercolor paper; lined, grid or dotted paper on a separate locked layer; start from a photo (as a layer, as the reference, or both); starting layers (Sketch, Ink, Color or a custom count); Display P3 wide color; time-lapse on or off for each artwork.
+- Layers: select several layers to delete, hide, show or move into a folder at once (one undo brings them back).
+
+**Changed**
+- Layers panel: more room for the list, larger thumbnails, a slim bar for blend mode, opacity and quick actions, and "More" for all layer options. Wider on tablets.
+- The new canvas screen stays above the keyboard in landscape.
+- "Stretch canvas" is now "Create canvas".
+- Time-lapse in Settings is now the default for new artworks; each artwork has its own switch.
 
 ### v0.3.0
 

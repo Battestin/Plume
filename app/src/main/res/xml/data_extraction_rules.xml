@@ -11,11 +11,13 @@
         <include domain="sharedpref" path="settings.xml" />
         <include domain="file" path="brushes.json" />
         <include domain="file" path="palettes.json" />
+        <include domain="file" path="canvas_presets.json" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />
         <include domain="file" path="brushes.json" />
         <include domain="file" path="palettes.json" />
+        <include domain="file" path="canvas_presets.json" />
         <include domain="file" path="projects/" />
         <exclude domain="file" path="timelapse/" />
     </device-transfer>

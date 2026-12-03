@@ -1,5 +1,6 @@
 package app.plume.draw
 
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -9,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import app.plume.draw.engine.BrushStore
+import app.plume.draw.engine.CanvasPresetStore
 import app.plume.draw.engine.PaletteStore
 import app.plume.draw.ui.editor.EditorScreen
 import app.plume.draw.ui.gallery.GalleryScreen
@@ -22,6 +24,7 @@ class MainActivity : AppCompatActivity() {
         AppSettings.init(applicationContext)
         BrushStore.init(applicationContext)
         PaletteStore.init(applicationContext)
+        CanvasPresetStore.init(applicationContext)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Files handed to the share sheet are temporary; remove leftovers from earlier sessions.
@@ -33,6 +36,12 @@ class MainActivity : AppCompatActivity() {
                 if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!secure)
+            }
+            // Wide color only while an artwork made in Display P3 is open, and only on screens that can show it.
+            val wide = vm.editor?.doc?.wideColor == true
+            LaunchedEffect(wide) {
+                window.colorMode = if (wide && resources.configuration.isScreenWideColorGamut) ActivityInfo.COLOR_MODE_WIDE_COLOR
+                else ActivityInfo.COLOR_MODE_DEFAULT
             }
             PlumeTheme {
                 val editor = vm.editor

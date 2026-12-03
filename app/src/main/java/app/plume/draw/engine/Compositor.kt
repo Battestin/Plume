@@ -16,14 +16,14 @@ import android.graphics.Rect
  * blended into the group with its own mode, and the group is then blended into
  * the output with the base's mode and opacity.
  */
-class Compositor(width: Int, height: Int) {
-    val output: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+class Compositor(width: Int, height: Int, colorSpace: android.graphics.ColorSpace = android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB)) {
+    val output: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888, true, colorSpace)
     private val outCanvas = Canvas(output)
 
-    private val group: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val group: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888, true, colorSpace)
     private val groupCanvas = Canvas(group)
 
-    private val clipTmp: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val clipTmp: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888, true, colorSpace)
     private val clipCanvas = Canvas(clipTmp)
 
     private val fullRect = Rect(0, 0, width, height)

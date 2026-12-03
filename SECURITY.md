@@ -6,6 +6,7 @@ Plume is built so that the artwork stays with the artist.
 
 - **No internet.** The app has no network permission; the manifest removes it even if a library tried to add it.
 - **No permissions at all.** Pictures come in through the system photo picker (only the one picture chosen), and exports go to Pictures/Plume and Movies/Plume through MediaStore.
+- **No location.** "Follow my region" in Atelier seasons reads only the date and the device time zone.
 - **No tracking.** No analytics, ads, crash reporters or accounts.
 - **No hidden metadata.** Imported pictures are decoded to pixels only, so location and camera data (EXIF) are dropped. Exported and shared files carry no metadata.
 - **Private storage.** Artworks live in the app's private folder, which Android encrypts with the device (file-based encryption) and other apps cannot read.
@@ -18,7 +19,7 @@ Plume is built so that the artwork stays with the artist.
 - `taskAffinity=""` on the activity against task-hijacking attacks.
 - Cleartext traffic is disabled.
 - Files are checked before loading: canvas size, layer count and layer file names, image type and dimensions, so damaged or crafted files cannot crash the app or exhaust memory.
-- Backups: cloud backup (end-to-end encrypted, only when the device has a screen lock) keeps settings, brushes and palettes; device-to-device transfer also carries the artworks. Caches and time-lapse frames are never backed up.
+- Backups: cloud backup (end-to-end encrypted, only when the device has a screen lock) keeps settings, brushes, palettes and saved canvas sizes; device-to-device transfer also carries the artworks. Caches and time-lapse frames are never backed up.
 - Release builds are shrunk and obfuscated, not debuggable, and drop all log calls.
 
 ## Build pipeline

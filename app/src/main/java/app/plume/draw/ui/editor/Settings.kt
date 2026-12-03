@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.plume.draw.AppSettings
+import app.plume.draw.AtelierSeasonMode
 import app.plume.draw.ColorPickerStyle
 import app.plume.draw.PenButtonAction
 import app.plume.draw.PressureCurve
@@ -87,7 +88,7 @@ fun SettingsContent(modifier: Modifier = Modifier) {
             AppSettings.holdShape, { AppSettings.updateHoldShape(it) },
         )
         OptionRow(
-            Icons.Outlined.Movie, stringResource(R.string.record_timelapse), stringResource(R.string.record_timelapse_short),
+            Icons.Outlined.Movie, stringResource(R.string.timelapse_default), stringResource(R.string.timelapse_default_desc),
             AppSettings.recordTimelapse, { AppSettings.updateRecordTimelapse(it) },
         )
         TextButton(onClick = { AppSettings.updateGestureTipsShown(false) }) { Text(stringResource(R.string.show_gesture_tips)) }
@@ -115,6 +116,9 @@ fun SettingsContent(modifier: Modifier = Modifier) {
             checked = AppSettings.haptics,
             onChange = { AppSettings.updateHaptics(it) },
         )
+
+        SectionLabel(stringResource(R.string.atelier_seasons))
+        SeasonPicker()
 
         SectionLabel(stringResource(R.string.language))
         LanguagePicker()
@@ -171,6 +175,37 @@ private fun LanguagePicker() {
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
         )
+    }
+}
+
+/** What the atelier window shows: the default scene, the season of the user's region, or one fixed season. */
+@Composable
+private fun SeasonPicker() {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        AtelierSeasonMode.entries.forEach { m ->
+            val selected = AppSettings.seasonMode == m
+            val bg by animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent, label = "season")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg)
+                    .selectable(selected = selected, role = Role.RadioButton) { AppSettings.updateSeasonMode(m) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(m.labelRes), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    when (m) {
+                        AtelierSeasonMode.FIXED -> Text(stringResource(R.string.season_fixed_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        AtelierSeasonMode.AUTO -> Text(stringResource(R.string.season_auto_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        else -> Unit
+                    }
+                }
+            }
+        }
     }
 }
 
