@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: same idea as data_extraction_rules.xml (cloud backup only). -->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" requireFlags="clientSideEncryption" />
+    <include domain="file" path="brushes.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="palettes.json" requireFlags="clientSideEncryption" />
+</full-backup-content>

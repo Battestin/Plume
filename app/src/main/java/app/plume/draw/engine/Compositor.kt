@@ -30,8 +30,10 @@ class Compositor(width: Int, height: Int) {
     private val layerPaint = Paint()
     private val dstInPaint = Paint().apply { blendMode = BlendMode.DST_IN }
 
+    private var opacityOf: (Layer) -> Float = { it.opacity }
+
     private fun paintFor(layer: Layer): Paint = layerPaint.apply {
-        alpha = (layer.opacity.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+        alpha = (opacityOf(layer).coerceIn(0f, 1f) * 255f + 0.5f).toInt()
         blendMode = layer.blendMode.native
     }
 
@@ -39,7 +41,14 @@ class Compositor(width: Int, height: Int) {
      * @param contentOf returns the pixels to show for a layer. Normally the layer's
      * bitmap; for the active layer it may include a stroke or transform preview.
      */
-    fun render(layers: List<Layer>, dirty: Rect?, contentOf: (Layer) -> Bitmap) {
+    fun render(
+        layers: List<Layer>,
+        dirty: Rect?,
+        visible: (Layer) -> Boolean = { it.visible },
+        opacity: (Layer) -> Float = { it.opacity },
+        contentOf: (Layer) -> Bitmap,
+    ) {
+        opacityOf = opacity
         val clip = Rect(dirty ?: fullRect)
         if (!clip.intersect(fullRect)) return
 
@@ -53,9 +62,9 @@ class Compositor(width: Int, height: Int) {
             var j = i + 1
             while (j < layers.size && layers[j].clipping) j++
 
-            if (base.visible) {
+            if (visible(base)) {
                 val baseContent = contentOf(base)
-                val hasVisibleClips = (i + 1 until j).any { layers[it].visible }
+                val hasVisibleClips = (i + 1 until j).any { visible(layers[it]) }
                 if (!hasVisibleClips) {
                     outCanvas.drawBitmap(baseContent, 0f, 0f, paintFor(base))
                 } else {
@@ -65,7 +74,7 @@ class Compositor(width: Int, height: Int) {
                     groupCanvas.drawBitmap(baseContent, 0f, 0f, null)
                     for (k in i + 1 until j) {
                         val clipped = layers[k]
-                        if (!clipped.visible) continue
+                        if (!visible(clipped)) continue
                         clipCanvas.save()
                         clipCanvas.clipRect(clip)
                         clipCanvas.drawColor(0, PorterDuff.Mode.CLEAR)

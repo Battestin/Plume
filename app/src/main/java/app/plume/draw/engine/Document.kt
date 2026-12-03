@@ -10,6 +10,7 @@ import android.graphics.Color
  */
 class Document(val width: Int, val height: Int) {
     val layers = mutableListOf<Layer>()
+    val folders = mutableListOf<Folder>()
     var activeLayerId: Long = -1L
     private var nextId = 1L
 
@@ -35,11 +36,33 @@ class Document(val width: Int, val height: Int) {
 
     fun indexOf(id: Long): Int = layers.indexOfFirst { it.id == id }
 
+    fun folderById(id: Long): Folder? = if (id == 0L) null else folders.firstOrNull { it.id == id }
+
+    /** Visible on screen: the layer and its folder are both visible. */
+    fun shown(layer: Layer): Boolean = layer.visible && (folderById(layer.folderId)?.visible ?: true)
+
+    fun effectiveOpacity(layer: Layer): Float = layer.opacity * (folderById(layer.folderId)?.opacity ?: 1f)
+
     /** First "Layer N" name not used yet; [format] turns N into the translated name. */
     fun nextLayerName(format: (Int) -> String): String {
         var n = layers.size
         while (layers.any { it.name == format(n) }) n++
         return format(n)
+    }
+
+    /** Independent copy of all layers and folders, for saving in the background. */
+    fun snapshot(): Document {
+        val d = Document(width, height)
+        layers.forEach { l ->
+            val c = Layer(l.id, l.name, l.bitmap.copy(Bitmap.Config.ARGB_8888, false))
+            c.props = l.props
+            c.folderId = l.folderId
+            d.layers.add(c)
+            d.reserveId(l.id)
+        }
+        d.folders.addAll(folders)
+        d.activeLayerId = activeLayerId
+        return d
     }
 
     companion object {

@@ -26,7 +26,7 @@ enum class SymmetryMode(val labelRes: Int) {
 }
 
 enum class RulerMode(val labelRes: Int) {
-    OFF(R.string.off), LINE(R.string.ruler_line), PARALLEL(R.string.ruler_parallel)
+    OFF(R.string.off), LINE(R.string.ruler_line), PARALLEL(R.string.ruler_parallel), PERSPECTIVE(R.string.ruler_perspective)
 }
 
 /**
@@ -49,6 +49,13 @@ class StrokeRenderer(private val buffer: Bitmap) {
     var ruler: RulerMode = RulerMode.OFF
     var rulerAngleDeg: Float = 0f
     var snapLineAngle: Boolean = false
+
+    /**
+     * Vanishing points for the perspective ruler. A stroke follows the line toward the
+     * point (or the vertical) that best matches the direction it starts moving in.
+     */
+    var perspectivePoints: List<android.graphics.PointF> = emptyList()
+    private var perspectiveAngle: Float? = null
 
     /** 0 = off, 10 = strongest smoothing. */
     var stabilizer: Int = 0
@@ -83,6 +90,7 @@ class StrokeRenderer(private val buffer: Bitmap) {
         last = p
         lastRaw = p
         smoothX = p.x; smoothY = p.y; smoothP = p.pressure
+        perspectiveAngle = null
         prepareFilter()
         if (ruler == RulerMode.LINE) {
             renderLine(p)
@@ -107,6 +115,16 @@ class StrokeRenderer(private val buffer: Bitmap) {
                 segment(last, s)
                 last = s
             }
+            RulerMode.PERSPECTIVE -> {
+                if (perspectiveAngle == null) {
+                    if (hypot(raw.x - start.x, raw.y - start.y) < 10f) return dirty
+                    perspectiveAngle = choosePerspectiveAngle(raw)
+                }
+                val target = projectAlong(raw, perspectiveAngle ?: 0f)
+                val s = stabilize(target)
+                segment(last, s)
+                last = s
+            }
             RulerMode.OFF -> {
                 val s = stabilize(raw)
                 segment(last, s)
@@ -123,6 +141,8 @@ class StrokeRenderer(private val buffer: Bitmap) {
             segment(last, lastRaw)
         } else if (ruler == RulerMode.PARALLEL && stabilizer > 0) {
             segment(last, projectParallel(lastRaw))
+        } else if (ruler == RulerMode.PERSPECTIVE && stabilizer > 0) {
+            perspectiveAngle?.let { segment(last, projectAlong(lastRaw, it)) }
         }
         return dirty
     }
@@ -152,6 +172,26 @@ class StrokeRenderer(private val buffer: Bitmap) {
         smoothY += (p.y - smoothY) * k
         smoothP += (p.pressure - smoothP) * k
         return InputPoint(smoothX, smoothY, smoothP)
+    }
+
+    private fun choosePerspectiveAngle(p: InputPoint): Float {
+        val moved = atan2(p.y - start.y, p.x - start.x) * 180f / PI.toFloat()
+        val candidates = perspectivePoints.map { vp -> atan2(vp.y - start.y, vp.x - start.x) * 180f / PI.toFloat() } +
+            listOf(90f, 0f)
+        fun diff(a: Float, b: Float): Float {
+            var d = ((a - b) % 180f + 180f) % 180f
+            if (d > 90f) d = 180f - d
+            return d
+        }
+        return candidates.minByOrNull { diff(it, moved) } ?: moved
+    }
+
+    private fun projectAlong(p: InputPoint, deg: Float): InputPoint {
+        val a = deg * PI.toFloat() / 180f
+        val dx = cos(a)
+        val dy = sin(a)
+        val t = (p.x - start.x) * dx + (p.y - start.y) * dy
+        return InputPoint(start.x + dx * t, start.y + dy * t, p.pressure)
     }
 
     private fun projectParallel(p: InputPoint): InputPoint {

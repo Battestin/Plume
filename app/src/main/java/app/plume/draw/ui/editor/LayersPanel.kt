@@ -30,6 +30,12 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterNone
+import androidx.compose.material.icons.outlined.Folder as FolderIcon
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LayersClear
@@ -72,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.plume.draw.R
+import app.plume.draw.engine.Folder
 import app.plume.draw.engine.Layer
 import app.plume.draw.engine.LayerBlendMode
 import app.plume.draw.engine.LayerProps
@@ -94,13 +101,28 @@ fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
             }
         },
     ) {
-        val top = c.doc.layers.asReversed().toList()
+        // Rows top to bottom; a folder header sits above the first layer of each folder run.
+        val rows = buildList<Any> {
+            var lastFolder = 0L
+            for (layer in c.doc.layers.asReversed()) {
+                val folder = c.doc.folderById(layer.folderId)
+                if (folder != null && folder.id != lastFolder) add(folder)
+                lastFolder = folder?.id ?: 0L
+                if (folder == null || !folder.collapsed) add(layer)
+            }
+        }
         LazyColumn(
             Modifier.heightIn(max = 360.dp).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(top, key = { it.id }) { layer ->
+            items(rows, key = { if (it is Layer) "l${it.id}" else "f${(it as Folder).id}${rows.indexOf(it)}" }) { row ->
+                if (row is Folder) {
+                    FolderRow(c, row)
+                    return@items
+                }
+                val layer = row as Layer
                 LayerRow(
+                    inFolder = layer.folderId != 0L,
                     layer = layer,
                     active = layer.id == c.doc.activeLayerId,
                     onSelect = { haptic(); c.setActiveLayer(layer.id) },
@@ -141,6 +163,7 @@ fun LayersPanel(c: EditorController, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LayerRow(
+    inFolder: Boolean,
     layer: Layer,
     active: Boolean,
     onSelect: () -> Unit,
@@ -178,7 +201,7 @@ private fun LayerRow(
                 ).joinToString(", ")
             }
             .clickable(role = Role.Button, onClick = onSelect)
-            .padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = if (inFolder) 24.dp else 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (layer.clipping) {
@@ -303,6 +326,8 @@ private fun ActiveLayerProperties(c: EditorController, layer: Layer, onRename: (
             ActionTile(Icons.Outlined.ContentCopy, stringResource(R.string.duplicate), { c.duplicateLayer() })
             ActionTile(Icons.Outlined.MergeType, stringResource(R.string.merge_down), { c.mergeDown() }, enabled = index > 0)
             ActionTile(Icons.Outlined.Edit, stringResource(R.string.rename), onRename)
+            FolderTile(c, layer)
+            ActionTile(Icons.Outlined.Tune, stringResource(R.string.adjust), { c.panel = Panel.ADJUST })
             ActionTile(Icons.Outlined.LayersClear, stringResource(R.string.clear), { c.clearLayer() })
             ActionTile(Icons.Outlined.Delete, stringResource(R.string.delete), { c.deleteLayer() }, enabled = count > 1, destructive = true)
         }
@@ -328,4 +353,69 @@ fun RenameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfir
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@Composable
+private fun FolderRow(c: EditorController, f: Folder) {
+    val scheme = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    val haptic = rememberHaptic()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceVariant.copy(alpha = 0.6f))
+            .clickable(role = Role.Button, onClickLabel = stringResource(if (f.collapsed) R.string.expand else R.string.collapse)) {
+                haptic(); c.updateFolder(f.copy(collapsed = !f.collapsed), withHistory = false)
+            }
+            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (f.collapsed) Icons.Outlined.ChevronRight else Icons.Outlined.ExpandMore, contentDescription = null)
+        Icon(if (f.collapsed) Icons.Outlined.FolderIcon else Icons.Outlined.FolderOpen, contentDescription = null, tint = scheme.primary)
+        Text(
+            f.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp).alpha(if (f.visible) 1f else 0.5f),
+        )
+        IconButton(onClick = { haptic(); c.updateFolder(f.copy(visible = !f.visible)) }) {
+            Icon(
+                if (f.visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                contentDescription = stringResource(if (f.visible) R.string.hide_named else R.string.show_named, f.name),
+            )
+        }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options_for, f.name))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; renaming = true })
+                DropdownMenuItem(text = { Text(stringResource(R.string.ungroup)) }, onClick = { menu = false; c.ungroupFolder(f) })
+            }
+        }
+    }
+    if (renaming) {
+        RenameDialog(stringResource(R.string.rename_folder), f.name, onDismiss = { renaming = false }) {
+            c.updateFolder(f.copy(name = it)); renaming = false
+        }
+    }
+}
+
+/** Folder actions for the active layer: new folder, move into one, or take it out. */
+@Composable
+private fun FolderTile(c: EditorController, layer: Layer) {
+    var open by remember { mutableStateOf(false) }
+    val newName = stringResource(R.string.folder_n, c.doc.folders.size + 1)
+    Box {
+        ActionTile(Icons.Outlined.FolderIcon, stringResource(R.string.folder), { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.new_folder)) }, onClick = { open = false; c.newFolderFromActive(newName) })
+            c.doc.folders.filter { it.id != layer.folderId }.forEach { f ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.move_to_folder, f.name)) }, onClick = { open = false; c.moveActiveToFolder(f.id) })
+            }
+            if (layer.folderId != 0L) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_folder)) }, onClick = { open = false; c.moveActiveToFolder(0L) })
+            }
+        }
+    }
 }

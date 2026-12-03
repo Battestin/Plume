@@ -12,6 +12,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BackHand
+import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -33,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.plume.draw.AppSettings
 import app.plume.draw.ColorPickerStyle
+import app.plume.draw.PenButtonAction
+import app.plume.draw.PressureCurve
 import app.plume.draw.R
 
 @Composable
@@ -62,6 +71,27 @@ fun SettingsContent(modifier: Modifier = Modifier) {
             onChange = { AppSettings.updatePalmRejection(it) },
         )
 
+        SectionLabel(stringResource(R.string.pen_button))
+        PenButtonPicker()
+
+        SectionLabel(stringResource(R.string.pressure_curve))
+        PressureCurvePicker()
+
+        SectionLabel(stringResource(R.string.helpers))
+        OptionRow(
+            Icons.Outlined.Colorize, stringResource(R.string.hold_eyedropper), stringResource(R.string.hold_eyedropper_desc),
+            AppSettings.holdEyedropper, { AppSettings.updateHoldEyedropper(it) },
+        )
+        OptionRow(
+            Icons.Outlined.Gesture, stringResource(R.string.hold_shape), stringResource(R.string.hold_shape_desc),
+            AppSettings.holdShape, { AppSettings.updateHoldShape(it) },
+        )
+        OptionRow(
+            Icons.Outlined.Movie, stringResource(R.string.record_timelapse), stringResource(R.string.record_timelapse_short),
+            AppSettings.recordTimelapse, { AppSettings.updateRecordTimelapse(it) },
+        )
+        TextButton(onClick = { AppSettings.updateGestureTipsShown(false) }) { Text(stringResource(R.string.show_gesture_tips)) }
+
         SectionLabel(stringResource(R.string.color_picker))
         SegmentedChoice(
             options = ColorPickerStyle.entries,
@@ -88,6 +118,18 @@ fun SettingsContent(modifier: Modifier = Modifier) {
 
         SectionLabel(stringResource(R.string.language))
         LanguagePicker()
+
+        SectionLabel(stringResource(R.string.privacy))
+        OptionRow(
+            Icons.Outlined.Shield, stringResource(R.string.block_screenshots), stringResource(R.string.block_screenshots_desc),
+            AppSettings.blockScreenshots, { AppSettings.updateBlockScreenshots(it) },
+        )
+        Text(
+            stringResource(R.string.privacy_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+        )
     }
 }
 
@@ -129,5 +171,73 @@ private fun LanguagePicker() {
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
         )
+    }
+}
+
+@Composable
+private fun PenButtonPicker() {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        PenButtonAction.entries.forEach { a ->
+            val selected = AppSettings.penButton == a
+            val bg by animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent, label = "pen")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg)
+                    .selectable(selected = selected, role = Role.RadioButton) { AppSettings.updatePenButton(a) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(a.labelRes), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(stringResource(a.descRes), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.pen_button_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp),
+        )
+    }
+}
+
+/** Curve presets plus a fine-tune slider, with a small graph of input → output pressure. */
+@Composable
+private fun PressureCurvePicker() {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        SegmentedChoice(PressureCurve.entries, AppSettings.pressureCurve, { stringResource(it.labelRes) }, { AppSettings.updatePressureCurve(it) })
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(96.dp).clip(RoundedCornerShape(8.dp)).background(scheme.surfaceVariant)) {
+                val n = 40
+                val path = androidx.compose.ui.graphics.Path()
+                for (i in 0..n) {
+                    val x = i / n.toFloat()
+                    val y = AppSettings.curvedPressure(x)
+                    val px = x * size.width
+                    val py = size.height - y * size.height
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                drawLine(scheme.outline, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f)
+                drawPath(path, scheme.primary, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+            }
+            Text(
+                stringResource(R.string.pressure_curve_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+        if (AppSettings.pressureCurve == PressureCurve.CUSTOM) {
+            LabeledSlider(
+                stringResource(R.string.firmness), AppSettings.pressureGamma, { AppSettings.updatePressureGamma(it) },
+                0.3f..3f, "%.1f".format(AppSettings.pressureGamma),
+            )
+        }
     }
 }

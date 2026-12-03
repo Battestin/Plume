@@ -15,6 +15,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -196,7 +197,9 @@ fun PanelSurface(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        color = MaterialTheme.colorScheme.surface,
+        // Set explicitly: a translucent color would make Surface fall back to black text.
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 12.dp,
     ) {
@@ -253,6 +256,23 @@ object PlumeIcons {
                 moveTo(7f, 21f); lineTo(20f, 21f)
                 moveTo(4f, 15f); lineTo(13f, 6f); lineTo(19f, 12f); lineTo(12f, 19f); lineTo(8f, 19f); close()
                 moveTo(8.5f, 10.5f); lineTo(14.5f, 16.5f)
+            }
+        }.build()
+    }
+
+    /** An easel holding a canvas. */
+    val Easel: ImageVector by lazy {
+        ImageVector.Builder("Easel", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 3f); lineTo(19f, 3f); lineTo(19f, 14f); lineTo(5f, 14f); close()
+                moveTo(12f, 14f); lineTo(7f, 22f)
+                moveTo(12f, 14f); lineTo(17f, 22f)
+                moveTo(12f, 14f); lineTo(12f, 21f)
             }
         }.build()
     }
@@ -340,7 +360,7 @@ fun <T> SegmentedChoice(options: List<T>, selected: T, label: @Composable (T) ->
 
 /** A small labelled action: icon above a short word, so its meaning is never a guess. */
 @Composable
-fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, destructive: Boolean = false) {
+fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, destructive: Boolean = false, iconRotation: Float = 0f) {
     val scheme = MaterialTheme.colorScheme
     val color = when {
         !enabled -> scheme.onSurface.copy(alpha = 0.38f)
@@ -355,7 +375,7 @@ fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, enabled: B
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = color)
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.rotate(iconRotation))
         Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }
@@ -392,7 +412,9 @@ fun GlassSurface(modifier: Modifier = Modifier, shape: androidx.compose.ui.graph
     Surface(
         modifier = modifier,
         shape = shape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        // Set explicitly: a translucent color would make Surface fall back to black text.
+        contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 6.dp,
         content = content,

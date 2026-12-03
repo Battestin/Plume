@@ -1,6 +1,8 @@
 package app.plume.draw
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -8,15 +10,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.plume.draw.engine.CanvasOps
 import app.plume.draw.engine.Compositor
 import app.plume.draw.engine.Document
 import app.plume.draw.engine.ProjectIO
 import app.plume.draw.engine.ProjectInfo
+import app.plume.draw.engine.SocialShare
+import app.plume.draw.ui.editor.ShareKind
+import app.plume.draw.ui.editor.ShareOptions
+import app.plume.draw.engine.Timelapse
 import app.plume.draw.ui.editor.EditorController
+import app.plume.draw.ui.editor.HudKind
 import app.plume.draw.ui.editor.UiText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Canvas changes that make a new canvas size. */
+sealed interface CanvasChange {
+    data class Rotate(val clockwise: Boolean) : CanvasChange
+    data class Resize(val w: Int, val h: Int) : CanvasChange
+    data class CanvasSize(val w: Int, val h: Int) : CanvasChange
+    data object CropToSelection : CanvasChange
+}
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
@@ -29,16 +47,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var saving by mutableStateOf(false)
         private set
+    /** 0..1 while a time-lapse video is being made, otherwise null. */
+    var videoProgress by mutableStateOf<Float?>(null)
+        private set
     /** Bumped after saves so gallery thumbnails reload. */
     var thumbsVersion by mutableIntStateOf(0)
         private set
     var galleryMessage by mutableStateOf<UiText?>(null)
+
+    private var frameJob: Job? = null
+    private var autosaveJob: Job? = null
 
     init { refresh() }
 
     fun refresh() {
         viewModelScope.launch {
             projects = withContext(Dispatchers.IO) { ProjectIO.list(ctx) }
+        }
+    }
+
+    private fun attach(c: EditorController) {
+        editor = c
+        c.onCommit = { scheduleFrame(c) }
+        autosaveJob?.cancel()
+        // Saves every 2 minutes when something changed, so a crash never costs much work.
+        autosaveJob = viewModelScope.launch {
+            while (true) {
+                delay(120_000)
+                if (editor === c && c.modified && !c.busy) save(c)
+            }
+        }
+    }
+
+    /** Takes a time-lapse frame shortly after a change (several quick changes make one frame). */
+    private fun scheduleFrame(c: EditorController) {
+        if (!AppSettings.recordTimelapse) return
+        frameJob?.cancel()
+        frameJob = viewModelScope.launch {
+            delay(400)
+            val frame = c.compositor.output.copy(Bitmap.Config.ARGB_8888, false)
+            withContext(Dispatchers.IO) { runCatching { Timelapse.capture(ctx, c.projectId, frame) } }
+            frame.recycle()
         }
     }
 
@@ -50,7 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val doc = withContext(Dispatchers.Default) { Document.blank(w, h, paperName, firstLayerName) }
                 val c = EditorController(doc, ProjectIO.newId(), name.ifBlank { "Untitled" }, viewModelScope)
-                editor = c
+                attach(c)
                 save(c, force = true)
             } catch (e: OutOfMemoryError) {
                 galleryMessage = UiText(R.string.msg_no_memory_size, listOf(w, h))
@@ -65,7 +114,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val (name, doc) = withContext(Dispatchers.IO) { ProjectIO.load(ctx, id) }
-                editor = EditorController(doc, id, name, viewModelScope)
+                val c = EditorController(doc, id, name, viewModelScope)
+                c.reference = withContext(Dispatchers.IO) { runCatching { ProjectIO.loadReference(ctx, id) }.getOrNull() }
+                attach(c)
             } catch (e: Exception) {
                 galleryMessage = UiText(R.string.msg_open_failed)
             } catch (e: OutOfMemoryError) {
@@ -77,6 +128,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun save(c: EditorController, force: Boolean = false) {
+        if (saving) return
         if (!force && !c.modified) {
             // Names can change without touching pixels.
             withContext(Dispatchers.IO) { runCatching { ProjectIO.rename(ctx, c.projectId, c.name) } }
@@ -84,14 +136,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         saving = true
         try {
-            c.applyTransform()
+            // Copies are quick; the slow file writing then runs while drawing continues.
             val composite = c.flattened()
-            withContext(Dispatchers.IO) { ProjectIO.save(ctx, c.projectId, c.name, c.doc, composite) }
-            composite.recycle()
+            val snapshot = c.doc.snapshot()
+            val name = c.name
+            val reference = c.reference
             c.markSaved()
+            withContext(Dispatchers.IO) { ProjectIO.save(ctx, c.projectId, name, snapshot, composite, reference) }
+            snapshot.layers.forEach { it.bitmap.recycle() }
+            composite.recycle()
             thumbsVersion++
         } catch (e: Exception) {
             c.toast(R.string.msg_save_failed, e.message ?: "?")
+        } catch (e: OutOfMemoryError) {
+            c.toast(R.string.msg_save_failed, "memory")
         } finally {
             saving = false
         }
@@ -107,19 +165,84 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val c = editor ?: return
         if (saving) return
         viewModelScope.launch {
+            c.applyTransform()
             save(c)
+            autosaveJob?.cancel()
             editor = null
             refresh()
         }
     }
 
-    fun exportCurrent() {
+    fun exportCurrent(format: ProjectIO.ImageFormat) {
         val c = editor ?: return
         viewModelScope.launch {
             val bmp = c.flattened()
-            val uri = withContext(Dispatchers.IO) { ProjectIO.exportPng(ctx, bmp, c.name) }
+            val uri = withContext(Dispatchers.IO) { ProjectIO.exportImage(ctx, bmp, c.name, format) }
             bmp.recycle()
             if (uri != null) c.toast(R.string.msg_saved_to_pictures) else c.toast(R.string.msg_export_failed)
+        }
+    }
+
+    /**
+     * Prepares a file for the share sheet (Instagram, WhatsApp, TikTok…) and hands its link
+     * and type to [onReady]. Images are framed for social apps when asked; videos are the time-lapse.
+     */
+    fun share(o: ShareOptions, onReady: (Uri, String) -> Unit) {
+        val c = editor ?: return
+        if (o.kind == ShareKind.VIDEO) {
+            if (videoProgress != null) return
+            if (Timelapse.frameCount(ctx, c.projectId) < 2) { c.toast(R.string.msg_timelapse_empty); return }
+            videoProgress = 0f
+            viewModelScope.launch {
+                val uri = withContext(Dispatchers.Default) {
+                    runCatching { Timelapse.shareFile(ctx, c.projectId, c.name) { p -> videoProgress = p } }.getOrNull()
+                }
+                videoProgress = null
+                if (uri != null) onReady(uri, "video/mp4") else c.toast(R.string.msg_export_failed)
+            }
+            return
+        }
+        viewModelScope.launch {
+            val art = c.flattened()
+            val uri = withContext(Dispatchers.Default) { shareImageFile(art, c.name, o) }
+            art.recycle()
+            if (uri != null) onReady(uri, o.format.mime) else c.toast(R.string.msg_export_failed)
+        }
+    }
+
+    /** Same as [share], for an artwork in the gallery (images only). */
+    fun shareProject(id: String, o: ShareOptions, onReady: (Uri, String) -> Unit) {
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching {
+                    val (name, doc) = ProjectIO.load(ctx, id)
+                    val comp = Compositor(doc.width, doc.height)
+                    comp.render(doc.layers, null, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { it.bitmap }
+                    shareImageFile(comp.output, name, o)
+                }.getOrNull()
+            }
+            if (uri != null) onReady(uri, o.format.mime) else galleryMessage = UiText(R.string.msg_export_failed)
+        }
+    }
+
+    private fun shareImageFile(art: Bitmap, name: String, o: ShareOptions): Uri? = runCatching {
+        val framed = SocialShare.frame(art, o.framing, o.background)
+        val uri = ProjectIO.shareFile(ctx, framed, name, o.format)
+        framed.recycle()
+        uri
+    }.getOrNull()
+
+    fun exportTimelapse() {
+        val c = editor ?: return
+        if (videoProgress != null) return
+        if (Timelapse.frameCount(ctx, c.projectId) < 2) { c.toast(R.string.msg_timelapse_empty); return }
+        videoProgress = 0f
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.Default) {
+                runCatching { Timelapse.export(ctx, c.projectId, c.name) { p -> videoProgress = p } }.getOrNull()
+            }
+            videoProgress = null
+            if (uri != null) c.toast(R.string.msg_video_saved) else c.toast(R.string.msg_export_failed)
         }
     }
 
@@ -136,14 +259,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun exportProject(id: String) {
+    /** Loads a picture from the device as the floating reference. */
+    fun loadReference(uri: Uri) {
+        val c = editor ?: return
+        viewModelScope.launch {
+            try {
+                val bmp = withContext(Dispatchers.IO) { ProjectIO.decodeImport(ctx, uri, 2048, 2048) }
+                c.reference = bmp
+                if (c.referenceMode == app.plume.draw.ui.editor.ReferenceMode.HIDDEN) {
+                    c.referenceMode = app.plume.draw.ui.editor.ReferenceMode.FLOATING
+                }
+                c.markModified()
+            } catch (e: Exception) {
+                c.toast(R.string.msg_import_failed)
+            }
+        }
+    }
+
+    /**
+     * Changes the canvas size. History restarts (these changes are not undoable), so the
+     * artwork is saved first; the new canvas keeps the colors, tool and reference.
+     */
+    fun changeCanvas(change: CanvasChange) {
+        val old = editor ?: return
+        viewModelScope.launch {
+            old.applyTransform()
+            save(old, force = true)
+            val src = old.doc
+            val newDoc = withContext(Dispatchers.Default) {
+                runCatching {
+                    when (change) {
+                        is CanvasChange.Rotate -> CanvasOps.rotate90(src, change.clockwise)
+                        is CanvasChange.Resize -> CanvasOps.resize(src, change.w, change.h)
+                        is CanvasChange.CanvasSize -> CanvasOps.canvasSize(src, change.w, change.h)
+                        CanvasChange.CropToSelection -> {
+                            val r = Rect(old.selection?.bounds ?: return@runCatching null)
+                            if (!r.intersect(0, 0, src.width, src.height) || r.width() < 2 || r.height() < 2) null
+                            else CanvasOps.crop(src, r)
+                        }
+                    }
+                }.getOrNull()
+            }
+            if (newDoc == null) { old.toast(R.string.msg_canvas_change_failed); return@launch }
+            val c = EditorController(newDoc, old.projectId, old.name, viewModelScope)
+            c.primaryColor = old.primaryColor
+            c.secondaryColor = old.secondaryColor
+            c.recentColors.addAll(old.recentColors)
+            c.reference = old.reference
+            c.referenceMode = old.referenceMode
+            c.brushSize = old.brushSize
+            c.brushOpacity = old.brushOpacity
+            attach(c)
+            old.release()
+            c.markModified()
+            save(c, force = true)
+            c.showHud(HudKind.DONE, R.string.hud_canvas_changed, newDoc.width, newDoc.height)
+        }
+    }
+
+    fun exportProject(id: String, format: ProjectIO.ImageFormat = ProjectIO.ImageFormat.PNG) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     val (name, doc) = ProjectIO.load(ctx, id)
                     val comp = Compositor(doc.width, doc.height)
-                    comp.render(doc.layers, null) { it.bitmap }
-                    ProjectIO.exportPng(ctx, comp.output, name) != null
+                    comp.render(doc.layers, null, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { it.bitmap }
+                    ProjectIO.exportImage(ctx, comp.output, name, format) != null
                 }.getOrDefault(false)
             }
             galleryMessage = UiText(if (ok) R.string.msg_saved_to_pictures else R.string.msg_export_failed)

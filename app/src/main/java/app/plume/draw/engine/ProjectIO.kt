@@ -29,6 +29,7 @@ data class ProjectInfo(
 object ProjectIO {
     private const val MANIFEST = "manifest.json"
     private const val THUMB = "thumb.png"
+    private const val REFERENCE = "reference.png"
     const val MAX_SIDE = 4096
 
     private fun root(context: Context) = File(context.filesDir, "projects").apply { mkdirs() }
@@ -55,7 +56,11 @@ object ProjectIO {
             ?.sortedByDescending { it.modified }
             ?: emptyList()
 
-    fun save(context: Context, id: String, name: String, doc: Document, composite: Bitmap) {
+    /**
+     * Writes the artwork. [doc] should be a snapshot (see [Document.snapshot]) so the
+     * user can keep drawing while this runs in the background.
+     */
+    fun save(context: Context, id: String, name: String, doc: Document, composite: Bitmap, reference: Bitmap? = null) {
         val target = dir(context, id)
         val tmp = File(root(context), "$id.tmp").apply { deleteRecursively(); mkdirs() }
 
@@ -72,6 +77,7 @@ object ProjectIO {
                 put("locked", layer.locked)
                 put("alphaLocked", layer.alphaLocked)
                 put("clipping", layer.clipping)
+                put("folder", layer.folderId)
                 put("file", file)
             })
         }
@@ -82,7 +88,16 @@ object ProjectIO {
             put("height", doc.height)
             put("active", doc.activeIndex)
             put("layers", layersJson)
+            put("folders", JSONArray().apply {
+                doc.folders.forEach { f ->
+                    put(JSONObject().apply {
+                        put("id", f.id); put("name", f.name); put("visible", f.visible)
+                        put("opacity", f.opacity.toDouble()); put("collapsed", f.collapsed)
+                    })
+                }
+            })
         }
+        reference?.let { ref -> File(tmp, REFERENCE).outputStream().use { ref.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         File(tmp, MANIFEST).writeText(manifest.toString())
 
         val scale = 512f / maxOf(doc.width, doc.height)
@@ -102,11 +117,22 @@ object ProjectIO {
         }
     }
 
+    /** Only plain layer file names written by [save] are accepted (no paths). */
+    private val layerFileName = Regex("layer_\\d{1,4}\\.png")
+    private const val MAX_LAYERS = 300
+    private const val MAX_IMPORT_SIDE = 30_000
+
     fun load(context: Context, id: String): Pair<String, Document> {
+        require(id.matches(Regex("[A-Za-z0-9-]{1,64}"))) { "bad id" }
         val d = dir(context, id)
         val m = JSONObject(File(d, MANIFEST).readText())
-        val doc = Document(m.getInt("width"), m.getInt("height"))
+        val width = m.getInt("width")
+        val height = m.getInt("height")
+        // A damaged or tampered file must never crash the app or exhaust memory.
+        require(width in 1..MAX_SIDE && height in 1..MAX_SIDE) { "bad size" }
+        val doc = Document(width, height)
         val arr = m.getJSONArray("layers")
+        require(arr.length() <= MAX_LAYERS) { "too many layers" }
         val opts = BitmapFactory.Options().apply {
             inMutable = true
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -115,17 +141,33 @@ object ProjectIO {
             val o = arr.getJSONObject(i)
             val id2 = o.optLong("id", doc.newId())
             doc.reserveId(id2)
-            val bmp = BitmapFactory.decodeFile(File(d, o.getString("file")).path, opts)
+            val fileName = o.getString("file")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            val file = File(d, fileName)
+            if (fileName.matches(layerFileName)) BitmapFactory.decodeFile(file.path, bounds)
+            val sizeOk = bounds.outWidth == doc.width && bounds.outHeight == doc.height
+            val bmp = (if (sizeOk) BitmapFactory.decodeFile(file.path, opts) else null)
                 ?.takeIf { it.width == doc.width && it.height == doc.height }
                 ?: doc.createBlankBitmap()
             val layer = Layer(id2, o.optString("name", "Layer ${i + 1}"), bmp)
             layer.visible = o.optBoolean("visible", true)
-            layer.opacity = o.optDouble("opacity", 1.0).toFloat()
+            layer.opacity = o.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f)
             layer.blendMode = runCatching { LayerBlendMode.valueOf(o.optString("blend")) }.getOrDefault(LayerBlendMode.NORMAL)
             layer.locked = o.optBoolean("locked", false)
             layer.alphaLocked = o.optBoolean("alphaLocked", false)
             layer.clipping = o.optBoolean("clipping", false)
+            layer.folderId = o.optLong("folder", 0L)
             doc.layers.add(layer)
+        }
+        m.optJSONArray("folders")?.let { fs ->
+            for (i in 0 until fs.length()) {
+                val f = fs.getJSONObject(i)
+                val fid = f.getLong("id")
+                doc.reserveId(fid)
+                doc.folders.add(
+                    Folder(fid, f.optString("name"), f.optBoolean("visible", true), f.optDouble("opacity", 1.0).toFloat(), f.optBoolean("collapsed", false)),
+                )
+            }
         }
         if (doc.layers.isEmpty()) doc.layers.add(doc.createLayer("Layer 1"))
         val active = m.optInt("active", doc.layers.lastIndex).coerceIn(0, doc.layers.lastIndex)
@@ -142,6 +184,67 @@ object ProjectIO {
 
     fun delete(context: Context, id: String) {
         dir(context, id).deleteRecursively()
+        Timelapse.delete(context, id)
+    }
+
+    /** The reference image saved with an artwork, if any. */
+    fun loadReference(context: Context, id: String): Bitmap? {
+        val f = File(dir(context, id), REFERENCE)
+        if (!f.exists()) return null
+        val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, b)
+        if (b.outWidth !in 1..4096 || b.outHeight !in 1..4096) return null
+        return BitmapFactory.decodeFile(f.path)
+    }
+
+    enum class ImageFormat(val mime: String, val ext: String) { PNG("image/png", "png"), JPG("image/jpeg", "jpg") }
+
+    /** JPG has no transparency, so it gets a white background. */
+    private fun encodable(bitmap: Bitmap, format: ImageFormat): Bitmap {
+        if (format == ImageFormat.PNG) return bitmap
+        val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(android.graphics.Color.WHITE)
+        c.drawBitmap(bitmap, 0f, 0f, null)
+        return out
+    }
+
+    fun exportImage(context: Context, bitmap: Bitmap, displayName: String, format: ImageFormat): Uri? {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$displayName.${format.ext}")
+            put(MediaStore.Images.Media.MIME_TYPE, format.mime)
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Plume")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        return try {
+            val img = encodable(bitmap, format)
+            resolver.openOutputStream(uri)?.use {
+                img.compress(if (format == ImageFormat.PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)
+            }
+            if (img !== bitmap) img.recycle()
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            uri
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            null
+        }
+    }
+
+    /** Writes a temporary file for the share sheet; returns a content:// link other apps can read. */
+    fun shareFile(context: Context, bitmap: Bitmap, displayName: String, format: ImageFormat): Uri {
+        val dir = File(context.cacheDir, "share").apply { deleteRecursively(); mkdirs() }
+        val safe = displayName.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "artwork" }
+        val f = File(dir, "$safe.${format.ext}")
+        val img = encodable(bitmap, format)
+        f.outputStream().use {
+            img.compress(if (format == ImageFormat.PNG) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)
+        }
+        if (img !== bitmap) img.recycle()
+        return androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
     }
 
     /** Saves a PNG to Pictures/Plume through MediaStore. No storage permission needed on Android 10+. */
@@ -172,8 +275,11 @@ object ProjectIO {
         val bmp = ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.isMutableRequired = true
+            // Only still images, and never absurd sizes ("decompression bombs").
+            require(info.mimeType.startsWith("image/")) { "not an image" }
             val w = info.size.width
             val h = info.size.height
+            require(w in 1..MAX_IMPORT_SIDE && h in 1..MAX_IMPORT_SIDE) { "image too large" }
             val scale = minOf(1f, maxW.toFloat() / w, maxH.toFloat() / h)
             if (scale < 1f) decoder.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
         }

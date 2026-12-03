@@ -58,6 +58,10 @@ import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Gradient
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.InvertColors
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.OpenWith
@@ -106,7 +110,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import android.content.Intent
 import app.plume.draw.AppSettings
+import app.plume.draw.AppViewModel
+import app.plume.draw.engine.ProjectIO
+import app.plume.draw.engine.Timelapse
 import app.plume.draw.R
 import app.plume.draw.engine.RulerMode
 import app.plume.draw.engine.SelectionMode
@@ -122,15 +130,21 @@ fun UiText.text(): String {
 }
 
 @Composable
-fun EditorScreen(
-    c: EditorController,
-    saving: Boolean,
-    onClose: () -> Unit,
-    onExport: () -> Unit,
-    onImport: (Uri) -> Unit,
-) {
+fun EditorScreen(c: EditorController, vm: AppViewModel) {
     val context = LocalContext.current
     c.resolve = { id, args -> context.getString(id, *args) }
+    val saving = vm.saving
+    val onClose = { vm.closeEditor() }
+    val onImport: (Uri) -> Unit = { vm.importIntoCurrent(it) }
+    val pickReference = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.loadReference(uri)
+    }
+    val launchReferencePicker = { pickReference.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val shareTitle = stringResource(R.string.share)
+    var sharing by remember { mutableStateOf(false) }
+    // Opens the share dialog; the format chosen there wins over the one passed here.
+    val onShare: (ProjectIO.ImageFormat) -> Unit = { sharing = true }
+    var valueDialog by remember { mutableStateOf<String?>(null) } // "size" or "opacity"
 
     val snackbar = remember { SnackbarHostState() }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -165,30 +179,42 @@ fun EditorScreen(
         val wide = maxWidth >= 600.dp
         val railOnRight = AppSettings.leftHanded
 
-        AndroidView(
-            factory = { ctx -> CanvasView(ctx) },
-            modifier = Modifier.fillMaxSize(),
-            update = { v ->
-                if (v.controller !== c) {
-                    v.controller = c
-                    v.onViewChanged = { z, r -> zoom = z; rotation = r }
+        val ref = c.reference
+        val split = ref != null && c.referenceMode == ReferenceMode.SPLIT
+        val sideBySide = maxWidth > maxHeight
+        val canvasModifier = Modifier.fillMaxSize()
+        if (split && ref != null) {
+            // Split screen: reference beside the canvas (landscape) or above it (portrait / phones).
+            val total = with(androidx.compose.ui.platform.LocalDensity.current) { (if (sideBySide) maxWidth else maxHeight).toPx() }
+            val refFirst = !sideBySide || railOnRight
+            val refPane: @Composable (Modifier) -> Unit = { m ->
+                ReferencePane(
+                    c, ref, launchReferencePicker,
+                    m.then(if (sideBySide) Modifier.statusBarsPadding().padding(top = 64.dp) else Modifier.statusBarsPadding().padding(top = 64.dp)),
+                )
+            }
+            if (sideBySide) {
+                Row(Modifier.fillMaxSize()) {
+                    if (refFirst) { refPane(Modifier.weight(c.refSplit).fillMaxHeight()); SplitDivider(c, false, total, true) }
+                    Box(Modifier.weight(1f - c.refSplit).fillMaxHeight()) { CanvasHost(c, scheme, { z, r -> zoom = z; rotation = r }) }
+                    if (!refFirst) { SplitDivider(c, false, total, false); refPane(Modifier.weight(c.refSplit).fillMaxHeight()) }
                 }
-                v.flipped = c.viewFlipped
-                v.backgroundTone = scheme.background.toArgb()
-                v.accentColor = scheme.primary.toArgb()
-                if (c.resetViewRequest != v.lastResetRequest) {
-                    v.lastResetRequest = c.resetViewRequest
-                    v.fitToScreen()
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    refPane(Modifier.weight(c.refSplit).fillMaxWidth())
+                    SplitDivider(c, true, total, true)
+                    Box(Modifier.weight(1f - c.refSplit).fillMaxWidth()) { CanvasHost(c, scheme, { z, r -> zoom = z; rotation = r }) }
                 }
-                // Overlays depend on these; reading them here redraws the view when they change.
-                @Suppress("UNUSED_VARIABLE")
-                val deps = listOf(c.selectionVersion, c.symmetry, c.radialCount, c.tool, c.transformActive, c.sizePreview, c.brushSize, c.eraserSize)
-                v.invalidate()
-            },
-        )
-
+            }
+        } else {
+            CanvasHost(c, scheme, { z, r -> zoom = z; rotation = r }, canvasModifier)
+        }
         // Touching anywhere outside an open panel closes it.
         if (c.panel != Panel.NONE) DismissScrim { c.panel = Panel.NONE }
+
+        if (ref != null && c.referenceMode == ReferenceMode.FLOATING && !c.focusMode) {
+            FloatingReference(c, ref, launchReferencePicker)
+        }
 
         if (c.focusMode) {
             Row(
@@ -218,8 +244,16 @@ fun EditorScreen(
                 Box(Modifier.weight(1f))
                 ActionCluster(
                     c,
+                    onShare = { sharing = true },
                     onImport = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    onExport = onExport,
+                    onReference = {
+                        when {
+                            c.reference == null -> launchReferencePicker()
+                            c.referenceMode == ReferenceMode.HIDDEN -> { c.referenceMode = ReferenceMode.FLOATING; c.refMinimized = false }
+                            else -> c.referenceMode = ReferenceMode.HIDDEN
+                        }
+                    },
+                    onReplaceReference = launchReferencePicker,
                     onRename = { renaming = true },
                 )
             }
@@ -227,7 +261,8 @@ fun EditorScreen(
             // ---- side rail
             SideRail(
                 c,
-                Modifier
+                onEditValue = { valueDialog = it },
+                modifier = Modifier
                     .align(if (railOnRight) Alignment.CenterEnd else Alignment.CenterStart)
                     .padding(horizontal = 12.dp),
             )
@@ -243,7 +278,7 @@ fun EditorScreen(
             }
 
             // ---- panels
-            PanelHost(c, wide, railOnRight)
+            PanelHost(c, wide, railOnRight, vm, onShare)
         }
 
         // ---- HUD: one short line after an action, then it fades away
@@ -255,12 +290,81 @@ fun EditorScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp))
     }
 
+    if (sharing) {
+        val preview = remember(c.layersVersion) {
+            val out = c.compositor.output
+            val s = 480f / maxOf(out.width, out.height)
+            android.graphics.Bitmap.createScaledBitmap(out, (out.width * s).roundToInt().coerceAtLeast(1), (out.height * s).roundToInt().coerceAtLeast(1), true)
+        }
+        ShareDialog(
+            preview = preview,
+            canShareVideo = Timelapse.frameCount(context, c.projectId) > 1,
+            videoProgress = vm.videoProgress,
+            onShare = { o ->
+                vm.share(o) { uri, mime ->
+                    sharing = false
+                    startShare(context, uri, mime, shareTitle)
+                }
+                if (o.kind == ShareKind.IMAGE) sharing = false
+            },
+            onDismiss = { sharing = false },
+        )
+    }
+    if (c.textRequest != null) TextDialog(c)
+    if (!AppSettings.gestureTipsShown && !c.focusMode) GestureTipsDialog { AppSettings.updateGestureTipsShown(true) }
+    when (valueDialog) {
+        "size" -> ValueDialog(
+            stringResource(R.string.brush_size), c.activeSize.roundToInt(), 1..500, "px",
+            onDismiss = { valueDialog = null },
+        ) { c.activeSize = it.toFloat(); valueDialog = null }
+        "opacity" -> ValueDialog(
+            stringResource(if (c.tool == Tool.SMUDGE) R.string.strength else R.string.brush_opacity), (c.activeOpacity * 100).roundToInt(), 1..100, "%",
+            onDismiss = { valueDialog = null },
+        ) { c.activeOpacity = it / 100f; valueDialog = null }
+    }
+
     if (renaming) {
         RenameDialog(stringResource(R.string.rename_artwork), c.name, onDismiss = { renaming = false }) {
             c.name = it
             renaming = false
         }
     }
+}
+
+// ---------------- canvas ----------------
+
+@Composable
+private fun CanvasHost(
+    c: EditorController,
+    scheme: androidx.compose.material3.ColorScheme,
+    onViewChanged: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
+) {
+    AndroidView(
+        factory = { ctx -> CanvasView(ctx) },
+        modifier = modifier,
+        update = { v ->
+            if (v.controller !== c) {
+                v.controller = c
+                v.onViewChanged = onViewChanged
+            }
+            v.flipped = c.viewFlipped
+            v.backgroundTone = scheme.background.toArgb()
+            v.accentColor = scheme.primary.toArgb()
+            if (c.resetViewRequest != v.lastResetRequest) {
+                v.lastResetRequest = c.resetViewRequest
+                v.fitToScreen()
+            }
+            // Overlays depend on these; reading them here redraws the view when they change.
+            @Suppress("UNUSED_VARIABLE")
+            val deps = listOf(
+                c.selectionVersion, c.symmetry, c.radialCount, c.tool, c.transformActive, c.sizePreview,
+                c.brushSize, c.eraserSize, c.smudgeSize, c.gridOn, c.gridSize, c.perspective, c.editGuides,
+                c.vp1, c.vp2, c.holdPickColor,
+            )
+            v.invalidate()
+        },
+    )
 }
 
 // ---------------- HUD ----------------
@@ -337,11 +441,34 @@ private fun TitleCluster(c: EditorController, wide: Boolean, zoom: Float, rotati
 }
 
 @Composable
-private fun ActionCluster(c: EditorController, onImport: () -> Unit, onExport: () -> Unit, onRename: () -> Unit) {
+private fun ActionCluster(
+    c: EditorController,
+    onShare: () -> Unit,
+    onImport: () -> Unit,
+    onReference: () -> Unit,
+    onReplaceReference: () -> Unit,
+    onRename: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     val haptic = rememberHaptic()
     GlassSurface {
         Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val refShown = c.reference != null && c.referenceMode != ReferenceMode.HIDDEN
+            val refBg by animateColorAsState(if (refShown) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent, label = "refBtn")
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(refBg)
+                    .semantics { selected = refShown }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.reference)) { haptic(); onReference() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Image, contentDescription = stringResource(R.string.reference),
+                    tint = if (refShown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(onClick = { haptic(); onShare() }) {
+                Icon(Icons.Outlined.IosShare, contentDescription = stringResource(R.string.share_to_social))
+            }
             TogglePanelButton(c, Panel.LAYERS, Icons.Outlined.Layers, stringResource(R.string.layers))
             TogglePanelButton(c, Panel.SETTINGS, Icons.Outlined.Settings, stringResource(R.string.settings))
             IconButton(onClick = { haptic(); c.panel = Panel.NONE; c.focusMode = true }) {
@@ -352,8 +479,10 @@ private fun ActionCluster(c: EditorController, onImport: () -> Unit, onExport: (
                     Icon(Icons.Filled.MoreHoriz, contentDescription = stringResource(R.string.more_options))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.canvas_and_export)) }, onClick = { menuOpen = false; c.panel = Panel.CANVAS })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.adjustments)) }, onClick = { menuOpen = false; c.panel = Panel.ADJUST })
                     DropdownMenuItem(text = { Text(stringResource(R.string.import_image)) }, onClick = { menuOpen = false; onImport() })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.export_png)) }, onClick = { menuOpen = false; onExport() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.choose_reference)) }, onClick = { menuOpen = false; onReplaceReference() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.rename_artwork)) }, onClick = { menuOpen = false; onRename() })
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text(stringResource(R.string.fit_view)) }, onClick = { menuOpen = false; c.fitView() })
@@ -391,7 +520,7 @@ private fun TogglePanelButton(c: EditorController, panel: Panel, icon: ImageVect
 // ---------------- side rail ----------------
 
 @Composable
-private fun SideRail(c: EditorController, modifier: Modifier) {
+private fun SideRail(c: EditorController, modifier: Modifier, onEditValue: (String) -> Unit) {
     GlassSurface(modifier, shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             VerticalSlider(
@@ -402,16 +531,27 @@ private fun SideRail(c: EditorController, modifier: Modifier) {
                 height = 150.dp,
                 onDragChange = { c.sizePreview = it },
             )
-            Text(sizeLabel(c.activeSize), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            // Tap the number to type an exact value.
+            Text(
+                sizeLabel(c.activeSize), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                    .clickable(onClickLabel = stringResource(R.string.type_value)) { onEditValue("size") }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            )
             HorizontalDivider(Modifier.width(28.dp).padding(vertical = 8.dp))
             VerticalSlider(
                 value = c.activeOpacity,
                 onValueChange = { c.activeOpacity = it.coerceAtLeast(0.01f) },
-                label = stringResource(R.string.brush_opacity),
+                label = stringResource(if (c.tool == Tool.SMUDGE) R.string.strength else R.string.brush_opacity),
                 valueText = "${(c.activeOpacity * 100).roundToInt()}%",
                 height = 150.dp,
             )
-            Text("${(c.activeOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${(c.activeOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                    .clickable(onClickLabel = stringResource(R.string.type_value)) { onEditValue("opacity") }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            )
             HorizontalDivider(Modifier.width(28.dp).padding(vertical = 8.dp))
             IconButton(onClick = { c.undo() }, enabled = c.canUndo) {
                 Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.undo))
@@ -426,7 +566,13 @@ private fun SideRail(c: EditorController, modifier: Modifier) {
 // ---------------- panels ----------------
 
 @Composable
-private fun BoxScope.PanelHost(c: EditorController, wide: Boolean, railOnRight: Boolean) {
+private fun BoxScope.PanelHost(
+    c: EditorController,
+    wide: Boolean,
+    railOnRight: Boolean,
+    vm: AppViewModel,
+    onShare: (ProjectIO.ImageFormat) -> Unit,
+) {
     val m = if (wide) {
         Modifier
             .align(if (railOnRight) Alignment.TopStart else Alignment.TopEnd)
@@ -463,6 +609,19 @@ private fun BoxScope.PanelHost(c: EditorController, wide: Boolean, railOnRight: 
             Panel.COLOR -> ColorPanel(c, inner)
             Panel.ASSIST -> AssistPanel(c, inner)
             Panel.SETTINGS -> SettingsPanel(c, inner)
+            Panel.ADJUST -> AdjustPanel(c, inner)
+            Panel.CANVAS -> {
+                val context = LocalContext.current
+                val frames = remember(c.layersVersion, vm.videoProgress) { Timelapse.frameCount(context, c.projectId) }
+                CanvasPanel(
+                    c, vm.videoProgress, frames,
+                    onChange = { vm.changeCanvas(it); c.panel = Panel.NONE },
+                    onExport = { vm.exportCurrent(it) },
+                    onShare = onShare,
+                    onExportVideo = { vm.exportTimelapse() },
+                    modifier = inner,
+                )
+            }
             Panel.NONE -> Unit
         }
     }
@@ -480,6 +639,8 @@ private val toolItems = listOf(
     ToolItem(Tool.EYEDROPPER, Icons.Outlined.Colorize),
     ToolItem(Tool.LASSO, Icons.Outlined.Gesture),
     ToolItem(Tool.WAND, Icons.Outlined.AutoFixHigh),
+    ToolItem(Tool.SMUDGE, Icons.Outlined.BlurOn),
+    ToolItem(Tool.TEXT, Icons.Outlined.TextFields),
     ToolItem(Tool.TRANSFORM, Icons.Outlined.OpenWith),
 )
 
@@ -587,7 +748,7 @@ private fun ToolButton(icon: ImageVector, label: String, selected: Boolean, badg
 private fun ToolOptionsBar(c: EditorController) {
     @Suppress("UNUSED_VARIABLE") val sv = c.selectionVersion
     val hasSelection = c.selection != null
-    val show = c.tool in setOf(Tool.FILL, Tool.GRADIENT, Tool.LASSO, Tool.WAND, Tool.TRANSFORM) || hasSelection
+    val show = c.tool in setOf(Tool.FILL, Tool.GRADIENT, Tool.LASSO, Tool.WAND, Tool.TRANSFORM, Tool.ERASER, Tool.SMUDGE) || hasSelection
     AnimatedVisibility(visible = show, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
         GlassSurface(shape = RoundedCornerShape(22.dp), modifier = Modifier.padding(horizontal = 8.dp)) {
             Row(
@@ -607,6 +768,12 @@ private fun ToolOptionsBar(c: EditorController) {
                         SelectionModeChips(c)
                     }
                     Tool.LASSO -> SelectionModeChips(c)
+                    Tool.ERASER -> EraserMode.entries.forEach { m ->
+                        ToggleChip(c.eraserMode == m, stringResource(m.labelRes)) { if (it) c.eraserMode = m }
+                    }
+                    Tool.SMUDGE -> SmudgeMode.entries.forEach { m ->
+                        ToggleChip(c.smudgeMode == m, stringResource(m.labelRes)) { if (it) c.smudgeMode = m }
+                    }
                     Tool.GRADIENT -> GradientMode.entries.forEach { m ->
                         ToggleChip(c.gradientMode == m, stringResource(m.labelRes)) { if (it) c.gradientMode = m }
                     }
@@ -688,4 +855,15 @@ private fun ToleranceStepper(value: Int, onChange: (Int) -> Unit) {
         )
         TextButton(onClick = { onChange((value + 8).coerceAtMost(255)) }) { Text("+") }
     }
+}
+
+/** Opens Android's share sheet with a temporary, read-only link to the file. */
+fun startShare(context: android.content.Context, uri: Uri, mime: String, title: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = android.content.ClipData.newRawUri(null, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, title))
 }

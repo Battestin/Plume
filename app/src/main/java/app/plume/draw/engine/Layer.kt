@@ -2,6 +2,7 @@ package app.plume.draw.engine
 
 import android.graphics.Bitmap
 import android.graphics.BlendMode
+import android.graphics.Rect
 import app.plume.draw.R
 
 /** Layer blend modes, mapped to Android's native blend modes (API 29+). */
@@ -54,6 +55,24 @@ class Layer(
     /** Bumped on every pixel change so thumbnails know when to refresh. */
     var contentVersion: Int = 0
 
+    /** Folder this layer belongs to, or 0 for none. */
+    var folderId: Long = 0L
+
+    /**
+     * Brush strokes still editable as whole strokes (for the stroke eraser), drawn on top
+     * of [base]. Any other pixel change "bakes" them into plain pixels.
+     */
+    val strokes = mutableListOf<StrokeRecord>()
+    var base: Bitmap? = null
+
+    fun bakeStrokes() {
+        strokes.clear()
+        base?.recycle()
+        base = null
+    }
+
+    val strokeBytes: Long get() = strokes.sumOf { it.pixels.byteCount.toLong() } + (base?.byteCount ?: 0)
+
     var props: LayerProps
         get() = LayerProps(name, visible, opacity, blendMode, locked, alphaLocked, clipping)
         set(value) {
@@ -72,3 +91,24 @@ class Layer(
         return l
     }
 }
+
+/**
+ * One committed brush stroke, kept as its exact pixels so it can be removed whole
+ * and the layer rebuilt from [Layer.base] plus the strokes that remain.
+ */
+class StrokeRecord(
+    val id: Long,
+    val bounds: Rect,
+    val pixels: Bitmap,
+    val alpha: Int,
+    val alphaLocked: Boolean,
+)
+
+/** A folder groups layers; hiding it hides them, its opacity multiplies theirs. */
+data class Folder(
+    val id: Long,
+    val name: String,
+    val visible: Boolean = true,
+    val opacity: Float = 1f,
+    val collapsed: Boolean = false,
+)

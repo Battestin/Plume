@@ -41,6 +41,11 @@ import app.plume.draw.engine.Selection
 import app.plume.draw.engine.SelectionEntry
 import app.plume.draw.engine.SelectionMode
 import app.plume.draw.engine.StrokeRenderer
+import app.plume.draw.engine.StrokeEntry
+import app.plume.draw.engine.StrokeEraseEntry
+import app.plume.draw.engine.StrokeRecord
+import app.plume.draw.engine.StructureEntry
+import app.plume.draw.engine.structure
 import app.plume.draw.engine.SymmetryMode
 import app.plume.draw.engine.cropOf
 import kotlinx.coroutines.CoroutineScope
@@ -51,9 +56,21 @@ import kotlinx.coroutines.withContext
 enum class Tool(val labelRes: Int) {
     BRUSH(R.string.tool_brush), ERASER(R.string.tool_eraser), FILL(R.string.tool_fill), GRADIENT(R.string.tool_gradient),
     EYEDROPPER(R.string.tool_eyedropper), LASSO(R.string.tool_lasso), WAND(R.string.tool_wand), TRANSFORM(R.string.tool_transform),
+    SMUDGE(R.string.tool_smudge), TEXT(R.string.tool_text),
 }
 
-enum class Panel { NONE, LAYERS, BRUSHES, BRUSH_EDITOR, COLOR, ASSIST, SETTINGS }
+enum class Panel { NONE, LAYERS, BRUSHES, BRUSH_EDITOR, COLOR, ASSIST, SETTINGS, ADJUST, CANVAS }
+
+/** Pixel eraser removes what it passes over; stroke eraser removes whole strokes it touches. */
+enum class EraserMode(val labelRes: Int) { PIXEL(R.string.eraser_pixel), STROKE(R.string.eraser_stroke) }
+
+enum class SmudgeMode(val labelRes: Int) { SMUDGE(R.string.smudge_mode), BLUR(R.string.blur_mode) }
+
+enum class PerspectiveMode(val labelRes: Int) {
+    OFF(R.string.off), ONE_POINT(R.string.persp_one), TWO_POINT(R.string.persp_two)
+}
+
+enum class ReferenceMode { HIDDEN, FLOATING, SPLIT }
 
 enum class GradientMode(val labelRes: Int) {
     TO_TRANSPARENT(R.string.gradient_to_transparent), TWO_COLORS(R.string.gradient_two_colors)
@@ -67,8 +84,8 @@ enum class HudKind { INFO, ON, OFF, UNDO, REDO, DONE }
 
 data class Hud(val text: UiText, val kind: HudKind, val id: Long)
 
-private enum class StrokeKind { BRUSH, ERASER, GRADIENT }
-private enum class TransformDrag { MOVE, SCALE, ROTATE }
+internal enum class StrokeKind { BRUSH, ERASER, GRADIENT }
+internal enum class TransformDrag { MOVE, SCALE, ROTATE }
 
 /**
  * The editor's brain: owns the document, tools, history and rendering.
@@ -79,24 +96,24 @@ class EditorController(
     val doc: Document,
     val projectId: String,
     initialName: String,
-    private val scope: CoroutineScope,
+    internal val scope: CoroutineScope,
 ) : HistoryContext {
 
     // ---------- UI state ----------
     var name by mutableStateOf(initialName)
     var tool by mutableStateOf(Tool.BRUSH)
-        private set
-    private var previousTool = Tool.BRUSH
+        internal set
+    internal var previousTool = Tool.BRUSH
     var panel by mutableStateOf(Panel.NONE)
     var focusMode by mutableStateOf(false)
     /** A message that needs reading (shown as a snackbar). */
     var message by mutableStateOf<UiText?>(null)
     /** A short, discreet status after an action (shown as a fading pill). */
     var hud by mutableStateOf<Hud?>(null)
-        private set
-    private var hudCounter = 0L
+        internal set
+    internal var hudCounter = 0L
     var busy by mutableStateOf(false)
-        private set
+        internal set
     /** True while the size slider is dragged: the canvas previews the brush size. */
     var sizePreview by mutableStateOf(false)
     /** Brush that the brush editor is editing. */
@@ -105,8 +122,8 @@ class EditorController(
     /** Turns string resources into text for names stored in the document (set by the UI). */
     var resolve: (Int, Array<out Any>) -> String = { _, _ -> "" }
 
-    private var brushId by mutableStateOf(BrushLibrary.defaults.first().id)
-    private var eraserId by mutableStateOf("soft-round")
+    internal var brushId by mutableStateOf(BrushLibrary.defaults.first().id)
+    internal var eraserId by mutableStateOf("soft-round")
     val brush: Brush get() = BrushStore.byId(brushId) ?: BrushLibrary.defaults.first()
     val eraser: Brush get() = BrushStore.byId(eraserId) ?: BrushLibrary.defaults.first { it.id == "soft-round" }
     var brushSize by mutableFloatStateOf(BrushLibrary.defaults.first().size)
@@ -132,57 +149,100 @@ class EditorController(
     var rulerAngle by mutableFloatStateOf(0f)
     var snapLineAngle by mutableStateOf(true)
 
+    var eraserMode by mutableStateOf(EraserMode.PIXEL)
+    var smudgeMode by mutableStateOf(SmudgeMode.SMUDGE)
+    var smudgeSize by mutableFloatStateOf(40f)
+    var smudgeStrength by mutableFloatStateOf(0.6f)
+
+    // Guides
+    var gridOn by mutableStateOf(false)
+    var gridSize by mutableIntStateOf(100)
+    var perspective by mutableStateOf(PerspectiveMode.OFF)
+    var vp1 by mutableStateOf(android.graphics.PointF(doc.width * 0.5f, doc.height * 0.4f))
+    var vp2 by mutableStateOf(android.graphics.PointF(doc.width * 1.1f, doc.height * 0.4f))
+    /** While on, dragging on the canvas moves vanishing points instead of drawing. */
+    var editGuides by mutableStateOf(false)
+
+    // Reference image
+    var reference by mutableStateOf<Bitmap?>(null)
+    var referenceMode by mutableStateOf(ReferenceMode.HIDDEN)
+    /** Floating reference window position and size, in screen pixels (-1 = not placed yet). */
+    var refX by mutableFloatStateOf(-1f)
+    var refY by mutableFloatStateOf(-1f)
+    var refW by mutableFloatStateOf(-1f)
+    var refH by mutableFloatStateOf(-1f)
+    var refMinimized by mutableStateOf(false)
+    /** Share of the screen the reference takes in split view. */
+    var refSplit by mutableFloatStateOf(0.38f)
+
+    /** Where the text tool was tapped; the UI shows the text dialog while it is set. */
+    var textRequest by mutableStateOf<android.graphics.PointF?>(null)
+
+    /** Color being picked by holding still on the canvas (shown as a loupe). */
+    var holdPickColor by mutableStateOf<Int?>(null)
+
+    /** Called after every change that is worth a time-lapse frame. */
+    var onCommit: (() -> Unit)? = null
+
     var viewFlipped by mutableStateOf(false)
     var resetViewRequest by mutableIntStateOf(0)
 
     var layersVersion by mutableIntStateOf(0)
-        private set
+        internal set
     var selectionVersion by mutableIntStateOf(0)
-        private set
+        internal set
     var canUndo by mutableStateOf(false)
-        private set
+        internal set
     var canRedo by mutableStateOf(false)
-        private set
+        internal set
     var transformActive by mutableStateOf(false)
-        private set
+        internal set
     var modified = false
-        private set
+        internal set
 
     // ---------- rendering ----------
     val compositor = Compositor(doc.width, doc.height)
-    private val history = History()
-    private val strokeBuffer = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
-    private val strokeCanvas = Canvas(strokeBuffer)
-    private val stroke = StrokeRenderer(strokeBuffer)
-    private val scratch = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
-    private val scratchCanvas = Canvas(scratch)
-    private val fullRect = Rect(0, 0, doc.width, doc.height)
-    private val renderRect = Rect()
-    private val strokeBounds = Rect()
+    internal val history = History()
+    internal val strokeBuffer = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+    internal val strokeCanvas = Canvas(strokeBuffer)
+    internal val stroke = StrokeRenderer(strokeBuffer)
+    internal val scratch = Bitmap.createBitmap(doc.width, doc.height, Bitmap.Config.ARGB_8888)
+    internal val scratchCanvas = Canvas(scratch)
+    internal val fullRect = Rect(0, 0, doc.width, doc.height)
+    internal val renderRect = Rect()
+    internal val strokeBounds = Rect()
 
-    private var strokeActive = false
-    private var strokeKind = StrokeKind.BRUSH
-    private var gradientStartX = 0f
-    private var gradientStartY = 0f
+    internal var strokeActive = false
+    internal var strokeKind = StrokeKind.BRUSH
+    internal var gradientStartX = 0f
+    internal var gradientStartY = 0f
 
     /** Lasso path in document coordinates while the user is drawing it. */
     var lassoPath: Path? = null
-        private set
+        internal set
 
     var floating: FloatingTransform? = null
-        private set
-    private var transformDrag = TransformDrag.MOVE
-    private var lastX = 0f
-    private var lastY = 0f
+        internal set
+    internal var transformDrag = TransformDrag.MOVE
+    internal var lastX = 0f
+    internal var lastY = 0f
 
     /** Set by the canvas view; called whenever pixels or overlays change. */
     var onInvalidate: (() -> Unit)? = null
 
-    private val copyPaint = Paint().apply { blendMode = BlendMode.SRC }
-    private val strokePaint = Paint()
-    private val dstInPaint = Paint().apply { blendMode = BlendMode.DST_IN }
-    private val dstOutPaint = Paint().apply { blendMode = BlendMode.DST_OUT }
-    private val filterPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    internal val copyPaint = Paint().apply { blendMode = BlendMode.SRC }
+    internal val strokePaint = Paint()
+    internal val dstInPaint = Paint().apply { blendMode = BlendMode.DST_IN }
+    internal val dstOutPaint = Paint().apply { blendMode = BlendMode.DST_OUT }
+    internal val filterPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    // ---------- state used by tool files (QuickShape.kt, Smudge.kt, StrokeEraser.kt, Guides.kt) ----------
+    internal val strokePoints = ArrayList<InputPoint>()
+    /** After a shape snap, the stroke ignores movement until the pen lifts. */
+    internal var shapeLocked = false
+    internal var strokeErasing = false
+    internal var smudgeSession: SmudgeSession? = null
+    internal var guideDrag = 0
 
     override var selection: Selection? = null
         set(value) {
@@ -200,17 +260,18 @@ class EditorController(
     val activeLayer: Layer? get() = doc.activeLayer
 
     var activeSize: Float
-        get() = if (tool == Tool.ERASER) eraserSize else brushSize
+        get() = when (tool) { Tool.ERASER -> eraserSize; Tool.SMUDGE -> smudgeSize; else -> brushSize }
         set(v) {
             val c = v.coerceIn(Brush.MIN_SIZE, Brush.MAX_SIZE)
-            if (tool == Tool.ERASER) eraserSize = c else brushSize = c
+            when (tool) { Tool.ERASER -> eraserSize = c; Tool.SMUDGE -> smudgeSize = c; else -> brushSize = c }
         }
 
+    /** For the smudge tool the second slider is its strength. */
     var activeOpacity: Float
-        get() = if (tool == Tool.ERASER) eraserOpacity else brushOpacity
+        get() = when (tool) { Tool.ERASER -> eraserOpacity; Tool.SMUDGE -> smudgeStrength; else -> brushOpacity }
         set(v) {
             val c = v.coerceIn(0.01f, 1f)
-            if (tool == Tool.ERASER) eraserOpacity = c else brushOpacity = c
+            when (tool) { Tool.ERASER -> eraserOpacity = c; Tool.SMUDGE -> smudgeStrength = c; else -> brushOpacity = c }
         }
 
     // ---------- tools and brushes ----------
@@ -220,6 +281,21 @@ class EditorController(
         if (t == Tool.EYEDROPPER || t == Tool.TRANSFORM) previousTool = tool
         tool = t
         if (t == Tool.TRANSFORM) beginTransform()
+    }
+
+    /** Tool to return to when the S Pen button toggles the eraser off again. */
+    internal var toolBeforeToggle = Tool.BRUSH
+
+    /** Pen-button toggle: eraser on, and back to the previous drawing tool. */
+    fun toggleEraser() {
+        if (tool == Tool.ERASER) {
+            selectTool(toolBeforeToggle.takeIf { it != Tool.ERASER } ?: Tool.BRUSH)
+            showHud(HudKind.OFF, R.string.hud_back_to_tool, UiText(tool.labelRes))
+        } else {
+            toolBeforeToggle = tool
+            selectTool(Tool.ERASER)
+            showHud(HudKind.ON, R.string.hud_eraser_on)
+        }
     }
 
     fun selectBrush(b: Brush) {
@@ -252,7 +328,7 @@ class EditorController(
         secondaryColor = p
     }
 
-    private fun rememberColor(c: Int) {
+    internal fun rememberColor(c: Int) {
         recentColors.remove(c)
         recentColors.add(0, c)
         while (recentColors.size > 12) recentColors.removeAt(recentColors.lastIndex)
@@ -267,7 +343,7 @@ class EditorController(
     fun clearHud(id: Long) { if (hud?.id == id) hud = null }
 
     // ---------- rendering ----------
-    private fun contentOf(layer: Layer): Bitmap {
+    internal fun contentOf(layer: Layer): Bitmap {
         if (layer.id != doc.activeLayerId) return layer.bitmap
         val f = floating
         if (strokeActive) {
@@ -289,7 +365,7 @@ class EditorController(
         return layer.bitmap
     }
 
-    private fun configureStrokePaint(layer: Layer): Paint = strokePaint.apply {
+    internal fun configureStrokePaint(layer: Layer): Paint = strokePaint.apply {
         val opacity = when (strokeKind) {
             StrokeKind.ERASER -> eraserOpacity
             else -> brushOpacity
@@ -305,7 +381,7 @@ class EditorController(
     fun render(dirty: Rect?) {
         renderRect.set(dirty ?: fullRect)
         if (!renderRect.intersect(fullRect)) return
-        compositor.render(doc.layers, renderRect) { contentOf(it) }
+        compositor.render(doc.layers, renderRect, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { contentOf(it) }
         onInvalidate?.invoke()
     }
 
@@ -318,8 +394,12 @@ class EditorController(
     fun pointerDown(x: Float, y: Float, pressure: Float, handleRadius: Float): Boolean {
         if (busy) return false
         lastX = x; lastY = y
+        if (editGuides && perspective != PerspectiveMode.OFF) return startGuideDrag(x, y, handleRadius)
         return when (tool) {
-            Tool.BRUSH, Tool.ERASER -> startBrushStroke(x, y, pressure)
+            Tool.ERASER -> if (eraserMode == EraserMode.STROKE) startStrokeErase(x, y) else startBrushStroke(x, y, pressure)
+            Tool.BRUSH -> startBrushStroke(x, y, pressure)
+            Tool.SMUDGE -> startSmudge(x, y)
+            Tool.TEXT -> true
             Tool.GRADIENT -> startGradient(x, y)
             Tool.EYEDROPPER -> { pickColor(x, y); true }
             Tool.LASSO -> { lassoPath = Path().apply { moveTo(x, y) }; onInvalidate?.invoke(); true }
@@ -329,11 +409,17 @@ class EditorController(
     }
 
     fun pointerMove(x: Float, y: Float, pressure: Float) {
+        if (guideDrag != 0) { dragGuide(x, y); return }
         when (tool) {
-            Tool.BRUSH, Tool.ERASER -> if (strokeActive) {
+            Tool.BRUSH, Tool.ERASER -> if (strokeErasing) {
+                strokeEraseAt(x, y)
+            } else if (strokeActive && !shapeLocked) {
+                strokePoints.add(InputPoint(x, y, pressure))
                 val d = stroke.move(InputPoint(x, y, pressure))
                 afterStrokeDraw(d)
             }
+            Tool.SMUDGE -> smudgeTo(x, y)
+            Tool.TEXT -> Unit
             Tool.GRADIENT -> if (strokeActive) drawGradient(x, y)
             Tool.EYEDROPPER -> pickColor(x, y)
             Tool.LASSO -> { lassoPath?.lineTo(x, y); onInvalidate?.invoke() }
@@ -344,11 +430,17 @@ class EditorController(
     }
 
     fun pointerUp(x: Float, y: Float) {
+        if (guideDrag != 0) { guideDrag = 0; return }
         when (tool) {
-            Tool.BRUSH, Tool.ERASER -> if (strokeActive) {
-                afterStrokeDraw(stroke.end())
+            Tool.BRUSH, Tool.ERASER -> if (strokeErasing) {
+                finishStrokeErase()
+            } else if (strokeActive) {
+                if (!shapeLocked) afterStrokeDraw(stroke.end())
+                shapeLocked = false
                 commitStroke()
             }
+            Tool.SMUDGE -> finishSmudge()
+            Tool.TEXT -> textRequest = android.graphics.PointF(x, y)
             Tool.GRADIENT -> if (strokeActive) commitStroke()
             Tool.EYEDROPPER -> {
                 pickColor(x, y)
@@ -365,6 +457,10 @@ class EditorController(
 
     /** A second finger landed or the system cancelled: drop the stroke without committing. */
     fun pointerCancel() {
+        shapeLocked = false
+        guideDrag = 0
+        if (strokeErasing) finishStrokeErase()
+        if (smudgeSession != null) finishSmudge()
         if (strokeActive) {
             strokeActive = false
             stroke.clear(strokeBounds)
@@ -376,7 +472,7 @@ class EditorController(
         }
     }
 
-    private fun editableLayer(): Layer? {
+    internal fun editableLayer(): Layer? {
         val l = doc.activeLayer
         when {
             l == null -> toast(R.string.msg_select_layer)
@@ -388,7 +484,7 @@ class EditorController(
     }
 
     // ---------- brush strokes ----------
-    private fun startBrushStroke(x: Float, y: Float, pressure: Float): Boolean {
+    internal fun startBrushStroke(x: Float, y: Float, pressure: Float): Boolean {
         editableLayer() ?: return false
         val erasing = tool == Tool.ERASER
         strokeKind = if (erasing) StrokeKind.ERASER else StrokeKind.BRUSH
@@ -401,13 +497,17 @@ class EditorController(
         stroke.ruler = ruler
         stroke.rulerAngleDeg = rulerAngle
         stroke.snapLineAngle = snapLineAngle
+        stroke.perspectivePoints = perspectivePointsForRuler()
         strokeBounds.setEmpty()
         strokeActive = true
+        shapeLocked = false
+        strokePoints.clear()
+        strokePoints.add(InputPoint(x, y, pressure))
         afterStrokeDraw(stroke.begin(InputPoint(x, y, pressure)))
         return true
     }
 
-    private fun afterStrokeDraw(dirty: Rect) {
+    internal fun afterStrokeDraw(dirty: Rect) {
         if (dirty.isEmpty) return
         val r = Rect(dirty)
         if (!r.intersect(fullRect)) return
@@ -421,7 +521,7 @@ class EditorController(
         render(r)
     }
 
-    private fun commitStroke() {
+    internal fun commitStroke() {
         val layer = doc.activeLayer
         strokeActive = false
         val r = Rect(strokeBounds)
@@ -430,22 +530,34 @@ class EditorController(
             render(null)
             return
         }
+        val isBrush = strokeKind == StrokeKind.BRUSH
+        if (isBrush && layer.base == null) layer.base = layer.bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val before = cropOf(layer.bitmap, r)
+        val paint = configureStrokePaint(layer)
         val c = Canvas(layer.bitmap)
         c.save()
         c.clipRect(r)
-        c.drawBitmap(strokeBuffer, 0f, 0f, configureStrokePaint(layer))
+        c.drawBitmap(strokeBuffer, 0f, 0f, paint)
         c.restore()
         val after = cropOf(layer.bitmap, r)
-        stroke.clear(r)
-        layer.contentVersion++
-        push(PixelEntry(layer.id, r, before, after))
+        if (isBrush) {
+            val record = StrokeRecord(doc.newId(), Rect(r), cropOf(strokeBuffer, r).copy(Bitmap.Config.ARGB_8888, false), paint.alpha, layer.alphaLocked)
+            layer.strokes.add(record)
+            trimStrokes(layer)
+            stroke.clear(r)
+            layer.contentVersion++
+            push(StrokeEntry(layer.id, r, before, after, record))
+        } else {
+            stroke.clear(r)
+            layer.contentVersion++
+            push(PixelEntry(layer.id, r, before, after))
+        }
         if (strokeKind == StrokeKind.BRUSH) rememberColor(primaryColor)
         render(r)
     }
 
     // ---------- gradient ----------
-    private fun startGradient(x: Float, y: Float): Boolean {
+    internal fun startGradient(x: Float, y: Float): Boolean {
         editableLayer() ?: return false
         strokeKind = StrokeKind.GRADIENT
         gradientStartX = x
@@ -455,7 +567,7 @@ class EditorController(
         return true
     }
 
-    private fun drawGradient(x: Float, y: Float) {
+    internal fun drawGradient(x: Float, y: Float) {
         strokeCanvas.drawColor(0, PorterDuff.Mode.CLEAR)
         val end = if (gradientMode == GradientMode.TWO_COLORS) secondaryColor else (primaryColor and 0x00FFFFFF)
         val p = Paint().apply {
@@ -468,7 +580,7 @@ class EditorController(
     }
 
     // ---------- eyedropper ----------
-    private fun pickColor(x: Float, y: Float) {
+    internal fun pickColor(x: Float, y: Float) {
         val ix = x.toInt()
         val iy = y.toInt()
         if (ix !in 0 until doc.width || iy !in 0 until doc.height) return
@@ -478,7 +590,7 @@ class EditorController(
     }
 
     // ---------- fill and magic wand ----------
-    private fun fillAt(x: Float, y: Float) {
+    internal fun fillAt(x: Float, y: Float) {
         val layer = editableLayer() ?: return
         val ix = x.toInt()
         val iy = y.toInt()
@@ -522,7 +634,7 @@ class EditorController(
         }
     }
 
-    private fun wandAt(x: Float, y: Float) {
+    internal fun wandAt(x: Float, y: Float) {
         val layer = doc.activeLayer ?: return
         val source = if (wandSampleAll) compositor.output else layer.bitmap
         val ix = x.toInt()
@@ -540,7 +652,7 @@ class EditorController(
     }
 
     // ---------- selection ----------
-    private fun finishLasso() {
+    internal fun finishLasso() {
         val path = lassoPath ?: return
         lassoPath = null
         path.close()
@@ -554,7 +666,7 @@ class EditorController(
         setSelectionWithHistory(Selection.combine(selection, sel, selectionMode))
     }
 
-    private fun setSelectionWithHistory(next: Selection?) {
+    internal fun setSelectionWithHistory(next: Selection?) {
         val before = selection
         selection = next
         push(SelectionEntry(before, next))
@@ -614,7 +726,7 @@ class EditorController(
     }
 
     // ---------- transform ----------
-    private fun beginTransform() {
+    internal fun beginTransform() {
         val layer = editableLayer()
         if (layer == null) {
             tool = previousToolOrBrush()
@@ -646,10 +758,10 @@ class EditorController(
         render(bounds)
     }
 
-    private fun previousToolOrBrush(): Tool =
+    internal fun previousToolOrBrush(): Tool =
         previousTool.takeIf { it != Tool.TRANSFORM && it != Tool.EYEDROPPER } ?: Tool.BRUSH
 
-    private fun startTransformDrag(x: Float, y: Float, handleRadius: Float): Boolean {
+    internal fun startTransformDrag(x: Float, y: Float, handleRadius: Float): Boolean {
         val f = floating ?: return false
         val corners = f.corners()
         val c = f.center()
@@ -678,7 +790,7 @@ class EditorController(
         return floatArrayOf(mx + dx * off, my + dy * off)
     }
 
-    private fun dragTransform(x: Float, y: Float) {
+    internal fun dragTransform(x: Float, y: Float) {
         val f = floating ?: return
         val old = f.mappedBounds()
         when (transformDrag) {
@@ -771,7 +883,7 @@ class EditorController(
         showHud(HudKind.DONE, R.string.hud_layer_added)
     }
 
-    private fun insertLayerAboveActive(layer: Layer) {
+    internal fun insertLayerAboveActive(layer: Layer) {
         val prev = doc.activeLayerId
         val index = (doc.activeIndex + 1).coerceIn(0, doc.layers.size)
         doc.layers.add(index, layer)
@@ -867,7 +979,7 @@ class EditorController(
     }
 
     /** One short line saying what a property change did, so a tap never feels silent. */
-    private fun describePropsChange(b: LayerProps, a: LayerProps) {
+    internal fun describePropsChange(b: LayerProps, a: LayerProps) {
         when {
             b.visible != a.visible -> showHud(if (a.visible) HudKind.ON else HudKind.OFF, if (a.visible) R.string.hud_layer_shown else R.string.hud_layer_hidden, a.name)
             b.locked != a.locked -> showHud(if (a.locked) HudKind.ON else HudKind.OFF, if (a.locked) R.string.hud_layer_locked else R.string.hud_layer_unlocked, a.name)
@@ -889,13 +1001,25 @@ class EditorController(
     }
 
     // ---------- history ----------
-    private fun push(entry: HistoryEntry) {
+    internal fun push(entry: HistoryEntry) {
+        bakeFor(entry)
         history.push(entry)
         modified = true
         layersChanged()
+        onCommit?.invoke()
     }
 
-    private fun layersChanged() {
+    /** Any pixel change that is not a stroke turns the layer's strokes into plain pixels. */
+    internal fun bakeFor(entry: HistoryEntry) {
+        when (entry) {
+            is StrokeEntry, is StrokeEraseEntry -> Unit
+            is PixelEntry -> doc.layerById(entry.layerId)?.bakeStrokes()
+            is GroupEntry -> entry.entries.forEach { bakeFor(it) }
+            else -> Unit
+        }
+    }
+
+    internal fun layersChanged() {
         layersVersion++
         canUndo = history.canUndo
         canRedo = history.canRedo
@@ -904,7 +1028,9 @@ class EditorController(
     fun undo() {
         if (strokeActive || busy) return
         if (floating != null) { cancelTransform(); return }
-        if (history.undo(doc, this)) {
+        val e = history.undo(doc, this)
+        if (e != null) {
+            bakeFor(e)
             afterHistoryStep()
             showHud(HudKind.UNDO, R.string.hud_undo)
         }
@@ -912,13 +1038,15 @@ class EditorController(
 
     fun redo() {
         if (strokeActive || busy || floating != null) return
-        if (history.redo(doc, this)) {
+        val e = history.redo(doc, this)
+        if (e != null) {
+            bakeFor(e)
             afterHistoryStep()
             showHud(HudKind.REDO, R.string.hud_redo)
         }
     }
 
-    private fun afterHistoryStep() {
+    internal fun afterHistoryStep() {
         if (doc.activeLayer == null && doc.layers.isNotEmpty()) doc.activeLayerId = doc.layers.last().id
         modified = true
         layersChanged()
@@ -938,6 +1066,22 @@ class EditorController(
 
     // ---------- saving ----------
     fun markSaved() { modified = false }
+    fun markModified() { modified = true }
+
+    /** Mirrors every layer; undoable. */
+    fun flipCanvas(horizontal: Boolean) {
+        if (floating != null) applyTransform()
+        val entries = doc.layers.map { l ->
+            val before = l.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            val flippedBmp = app.plume.draw.engine.CanvasOps.flipped(l.bitmap, horizontal)
+            Canvas(l.bitmap).drawBitmap(flippedBmp, 0f, 0f, copyPaint)
+            l.contentVersion++
+            PixelEntry(l.id, Rect(fullRect), before, flippedBmp)
+        }
+        push(GroupEntry(entries))
+        showHud(HudKind.DONE, if (horizontal) R.string.hud_canvas_flipped_h else R.string.hud_canvas_flipped_v)
+        render(null)
+    }
 
     /** Flattened copy of the image for export. */
     fun flattened(): Bitmap {

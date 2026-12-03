@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ backup rules.
+    Cloud backup (Google account, end-to-end encrypted when the device has a screen lock)
+    is limited to 25 MB per app, so it keeps the small things: settings, brushes, palettes.
+    Device-to-device transfer (setting up a new phone) also carries every artwork.
+    Caches, share files and time-lapse frames never leave the device.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="settings.xml" />
+        <include domain="file" path="brushes.json" />
+        <include domain="file" path="palettes.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="brushes.json" />
+        <include domain="file" path="palettes.json" />
+        <include domain="file" path="projects/" />
+        <exclude domain="file" path="timelapse/" />
+    </device-transfer>
+</data-extraction-rules>

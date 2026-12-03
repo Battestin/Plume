@@ -25,7 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Tune
@@ -66,6 +70,7 @@ import app.plume.draw.engine.Brush
 import app.plume.draw.engine.BrushCategory
 import app.plume.draw.engine.BrushStore
 import app.plume.draw.engine.InputPoint
+import app.plume.draw.engine.PaletteStore
 import app.plume.draw.engine.RulerMode
 import app.plume.draw.engine.StrokeRenderer
 import app.plume.draw.engine.SymmetryMode
@@ -266,11 +271,6 @@ private fun BrushRow(
 
 // ======================= Color =======================
 
-private val palette = listOf(
-    0xFF000000, 0xFF2C2F36, 0xFF7A7F8A, 0xFFFFFFFF, 0xFFE53935, 0xFFF4511E, 0xFFFFB300, 0xFFFDD835,
-    0xFF7CB342, 0xFF2E7D32, 0xFF00ACC1, 0xFF1E88E5, 0xFF3949AB, 0xFF8E24AA, 0xFFD81B60, 0xFF6D4C41,
-).map { it.toInt() }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorPanel(c: EditorController, modifier: Modifier = Modifier) {
@@ -329,10 +329,7 @@ fun ColorPanel(c: EditorController, modifier: Modifier = Modifier) {
                     }
                 }
             }
-            SectionLabel(stringResource(R.string.palette))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                palette.forEach { col -> Swatch(Color(col), 32, "#${hex(col)}", col == c.primaryColor) { c.setColor(col) } }
-            }
+            PaletteSection(c)
         }
     }
 }
@@ -372,14 +369,31 @@ fun Swatch(color: Color, sizeDp: Int, description: String, selected: Boolean, on
     }
 }
 
-// ======================= Assist: symmetry and rulers =======================
+// ======================= Assist: helpers, symmetry, rulers and guides =======================
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AssistPanel(c: EditorController, modifier: Modifier = Modifier) {
     val haptic = rememberHaptic()
-    PanelSurface(title = stringResource(R.string.symmetry_and_rulers), onClose = { c.panel = Panel.NONE }, modifier = modifier) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+    PanelSurface(title = stringResource(R.string.assist_title), onClose = { c.panel = Panel.NONE }, modifier = modifier) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+            // Hold gestures: on by default, one tap to turn off or on again; kept for every artwork.
+            SectionLabel(stringResource(R.string.helpers))
+            OptionRow(
+                Icons.Outlined.Colorize, stringResource(R.string.hold_eyedropper), stringResource(R.string.hold_eyedropper_desc),
+                AppSettings.holdEyedropper, {
+                    AppSettings.updateHoldEyedropper(it)
+                    c.showHud(if (it) HudKind.ON else HudKind.OFF, if (it) R.string.hud_hold_pick_on else R.string.hud_hold_pick_off)
+                },
+            )
+            OptionRow(
+                Icons.Outlined.Gesture, stringResource(R.string.hold_shape), stringResource(R.string.hold_shape_desc),
+                AppSettings.holdShape, {
+                    AppSettings.updateHoldShape(it)
+                    c.showHud(if (it) HudKind.ON else HudKind.OFF, if (it) R.string.hud_hold_shape_on else R.string.hud_hold_shape_off)
+                },
+            )
+
             SectionLabel(stringResource(R.string.symmetry))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SymmetryMode.entries.forEach { m ->
@@ -399,19 +413,49 @@ fun AssistPanel(c: EditorController, modifier: Modifier = Modifier) {
             }
 
             SectionLabel(stringResource(R.string.ruler))
-            SegmentedChoice(
-                options = RulerMode.entries,
-                selected = c.ruler,
-                label = { stringResource(it.labelRes) },
-                onSelect = {
-                    c.ruler = it
-                    c.showHud(if (it == RulerMode.OFF) HudKind.OFF else HudKind.ON, R.string.hud_ruler, UiText(it.labelRes))
-                },
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RulerMode.entries.forEach { m ->
+                    val needsGuides = m == RulerMode.PERSPECTIVE && c.perspective == PerspectiveMode.OFF
+                    FilterChip(
+                        selected = c.ruler == m,
+                        enabled = !needsGuides,
+                        onClick = {
+                            haptic()
+                            c.ruler = m
+                            c.showHud(if (m == RulerMode.OFF) HudKind.OFF else HudKind.ON, R.string.hud_ruler, UiText(m.labelRes))
+                        },
+                        label = { Text(stringResource(m.labelRes)) },
+                    )
+                }
+            }
             when (c.ruler) {
                 RulerMode.LINE -> LabeledSwitch(stringResource(R.string.snap_15), c.snapLineAngle, { c.snapLineAngle = it })
                 RulerMode.PARALLEL -> LabeledSlider(stringResource(R.string.angle), c.rulerAngle, { c.rulerAngle = it }, -90f..90f, "${c.rulerAngle.roundToInt()}°")
-                RulerMode.OFF -> Unit
+                else -> Unit
+            }
+
+            SectionLabel(stringResource(R.string.guides))
+            OptionRow(Icons.Outlined.GridOn, stringResource(R.string.grid), null, c.gridOn, {
+                c.gridOn = it
+                c.onInvalidate?.invoke()
+            })
+            if (c.gridOn) {
+                LabeledSlider(stringResource(R.string.grid_size), c.gridSize.toFloat(), { c.gridSize = it.roundToInt(); c.onInvalidate?.invoke() }, 16f..400f, "${c.gridSize} px")
+            }
+            Text(stringResource(R.string.perspective), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+            SegmentedChoice(PerspectiveMode.entries, c.perspective, { stringResource(it.labelRes) }, {
+                c.perspective = it
+                if (it == PerspectiveMode.OFF) {
+                    c.editGuides = false
+                    if (c.ruler == RulerMode.PERSPECTIVE) c.ruler = RulerMode.OFF
+                }
+                c.onInvalidate?.invoke()
+            })
+            if (c.perspective != PerspectiveMode.OFF) {
+                OptionRow(
+                    Icons.Outlined.OpenWith, stringResource(R.string.edit_vanishing_points), stringResource(R.string.edit_vanishing_points_desc),
+                    c.editGuides, { c.editGuides = it; c.onInvalidate?.invoke() },
+                )
             }
             VSpace(8.dp)
             Text(
@@ -419,6 +463,95 @@ fun AssistPanel(c: EditorController, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+// ======================= Saved palettes =======================
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PaletteSection(c: EditorController) {
+    var selectedId by remember { mutableStateOf(PaletteStore.BUILT_IN_ID) }
+    var editing by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    val all = PaletteStore.all()
+    val selected = all.firstOrNull { it.id == selectedId } ?: PaletteStore.builtIn
+    val isUser = selected.id != PaletteStore.BUILT_IN_ID
+    val newName = stringResource(R.string.new_palette_name)
+    val refName = stringResource(R.string.reference_palette_name)
+    val scheme = MaterialTheme.colorScheme
+
+    SectionLabel(stringResource(R.string.palettes))
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        all.forEach { p ->
+            FilterChip(
+                selected = p.id == selected.id,
+                onClick = { selectedId = p.id; editing = false },
+                label = { Text(if (p.id == PaletteStore.BUILT_IN_ID) stringResource(R.string.palette_basics) else p.name) },
+            )
+        }
+        IconButton(onClick = {
+            val p = PaletteStore.create(newName, listOf(c.primaryColor))
+            selectedId = p.id
+        }) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_palette)) }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        selected.colors.forEachIndexed { i, col ->
+            if (editing && isUser) {
+                // In edit mode a tap removes the color; the swatch shows a cross to say so.
+                Box(contentAlignment = Alignment.Center) {
+                    Swatch(Color(col), 32, stringResource(R.string.remove_color, hex(col)), false) {
+                        PaletteStore.update(selected.copy(colors = selected.colors.filterIndexed { j, _ -> j != i }))
+                    }
+                    Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                }
+            } else {
+                Swatch(Color(col), 32, "#${hex(col)}", col == c.primaryColor) { c.setColor(col) }
+            }
+        }
+        if (isUser && !editing) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) {
+                    PaletteStore.update(selected.copy(colors = selected.colors + c.primaryColor))
+                    c.showHud(HudKind.DONE, R.string.hud_color_added)
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, scheme.outline, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_current_color), modifier = Modifier.size(18.dp)) }
+            }
+        }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        c.reference?.let { ref ->
+            TextButton(onClick = {
+                val colors = PaletteStore.extract(ref)
+                if (colors.isNotEmpty()) {
+                    val p = PaletteStore.create(refName, colors)
+                    selectedId = p.id
+                    c.showHud(HudKind.DONE, R.string.hud_palette_from_reference)
+                }
+            }) { Text(stringResource(R.string.palette_from_reference)) }
+        }
+        if (isUser) {
+            TextButton(onClick = { editing = !editing }) { Text(stringResource(if (editing) R.string.done else R.string.edit)) }
+            TextButton(onClick = { renaming = true }) { Text(stringResource(R.string.rename)) }
+            TextButton(onClick = { PaletteStore.delete(selected.id); selectedId = PaletteStore.BUILT_IN_ID }) {
+                Text(stringResource(R.string.delete), color = scheme.error)
+            }
+        }
+    }
+    if (renaming) {
+        RenameDialog(stringResource(R.string.rename_palette), selected.name, onDismiss = { renaming = false }) {
+            PaletteStore.update(selected.copy(name = it))
+            renaming = false
         }
     }
 }

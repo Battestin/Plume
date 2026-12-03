@@ -2,14 +2,32 @@ package app.plume.draw
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.os.LocaleListCompat
+import kotlin.math.pow
 
 enum class ColorPickerStyle(val labelRes: Int) {
     SQUARE(R.string.picker_square), TRIANGLE(R.string.picker_triangle)
+}
+
+/** What the S Pen side button does. */
+enum class PenButtonAction(val labelRes: Int, val descRes: Int) {
+    TOGGLE_ERASER(R.string.pen_btn_toggle_eraser, R.string.pen_btn_toggle_eraser_desc),
+    HOLD_ERASER(R.string.pen_btn_hold_eraser, R.string.pen_btn_hold_eraser_desc),
+    HOLD_EYEDROPPER(R.string.pen_btn_hold_eyedropper, R.string.pen_btn_hold_eyedropper_desc),
+    UNDO(R.string.pen_btn_undo, R.string.pen_btn_undo_desc),
+    NONE(R.string.pen_btn_none, R.string.pen_btn_none_desc),
+}
+
+/** Pressure response presets; CUSTOM uses [AppSettings.pressureGamma]. */
+enum class PressureCurve(val labelRes: Int, val gamma: Float) {
+    SOFT(R.string.curve_soft, 0.6f), NORMAL(R.string.curve_normal, 1f), FIRM(R.string.curve_firm, 1.6f), CUSTOM(R.string.curve_custom, 1f)
 }
 
 /** A language the app is translated into. Names are shown in their own language. */
@@ -17,7 +35,7 @@ data class AppLanguage(val tag: String, val nativeName: String)
 
 /**
  * App-wide preferences. Each value is Compose state, so the UI updates at once,
- * and is written to SharedPreferences so it survives restarts.
+ * and is written to SharedPreferences so it survives restarts and new artworks.
  * None of these change system settings.
  */
 object AppSettings {
@@ -34,40 +52,86 @@ object AppSettings {
         AppLanguage("zh-CN", "简体中文"),
     )
 
-    var colorPickerStyle by mutableStateOf(ColorPickerStyle.SQUARE)
-        private set
+    var colorPickerStyle by mutableStateOf(ColorPickerStyle.TRIANGLE); private set
     /** Fingers never draw; they only pan, zoom and use the buttons. */
-    var stylusOnly by mutableStateOf(false)
-        private set
+    var stylusOnly by mutableStateOf(false); private set
     /** Ignores large contacts (a resting hand) and touches right after the pen was near the screen. */
-    var palmRejection by mutableStateOf(true)
-        private set
-    var leftHanded by mutableStateOf(false)
-        private set
-    var haptics by mutableStateOf(true)
-        private set
-    /** Set once a stylus has been used, so the app can suggest "S Pen only" a single time. */
-    var stylusHintShown by mutableStateOf(false)
-        private set
+    var palmRejection by mutableStateOf(true); private set
+    var leftHanded by mutableStateOf(false); private set
+    var haptics by mutableStateOf(true); private set
+    var penButton by mutableStateOf(PenButtonAction.TOGGLE_ERASER); private set
+    var pressureCurve by mutableStateOf(PressureCurve.NORMAL); private set
+    var pressureGamma by mutableFloatStateOf(1f); private set
+    /** Holding still on the canvas picks a color. */
+    var holdEyedropper by mutableStateOf(true); private set
+    /** Holding still at the end of a stroke turns it into a clean line, circle or ellipse. */
+    var holdShape by mutableStateOf(true); private set
+    var recordTimelapse by mutableStateOf(true); private set
+    var gestureTipsShown by mutableStateOf(false); private set
+    /** Blocks screenshots, screen recording and the recent-apps preview (off by default). */
+    var blockScreenshots by mutableStateOf(false); private set
+    /** True once the S Pen setting was chosen by the user or set automatically. */
+    private var stylusDecided = false
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-        colorPickerStyle = runCatching { ColorPickerStyle.valueOf(prefs.getString("picker", null) ?: "") }
-            .getOrDefault(ColorPickerStyle.SQUARE)
-        stylusOnly = prefs.getBoolean("stylusOnly", false)
+        colorPickerStyle = enumPref("picker", ColorPickerStyle.TRIANGLE)
         palmRejection = prefs.getBoolean("palmRejection", true)
         leftHanded = prefs.getBoolean("leftHanded", false)
         haptics = prefs.getBoolean("haptics", true)
-        stylusHintShown = prefs.getBoolean("stylusHintShown", false)
+        penButton = enumPref("penButton", PenButtonAction.TOGGLE_ERASER)
+        pressureCurve = enumPref("pressureCurve", PressureCurve.NORMAL)
+        pressureGamma = prefs.getFloat("pressureGamma", 1f)
+        holdEyedropper = prefs.getBoolean("holdEyedropper", true)
+        holdShape = prefs.getBoolean("holdShape", true)
+        recordTimelapse = prefs.getBoolean("recordTimelapse", true)
+        gestureTipsShown = prefs.getBoolean("gestureTipsShown", false)
+        blockScreenshots = prefs.getBoolean("blockScreenshots", false)
+        stylusDecided = prefs.contains("stylusOnly")
+        // On devices with a built-in pen (like the S Pen), only the pen draws by default.
+        stylusOnly = if (stylusDecided) prefs.getBoolean("stylusOnly", false) else deviceHasStylus(context)
+    }
+
+    private inline fun <reified T : Enum<T>> enumPref(key: String, default: T): T =
+        runCatching { enumValueOf<T>(prefs.getString(key, null) ?: "") }.getOrDefault(default)
+
+    private fun deviceHasStylus(context: Context): Boolean {
+        val im = context.getSystemService(Context.INPUT_SERVICE) as? InputManager ?: return false
+        return im.inputDeviceIds.any { id ->
+            im.getInputDevice(id)?.supportsSource(InputDevice.SOURCE_STYLUS) == true
+        }
+    }
+
+    /**
+     * Called the first time a pen touches the screen on a device that was not detected
+     * as having one. Returns true when "S Pen only" was turned on automatically.
+     */
+    fun onStylusSeen(): Boolean {
+        if (stylusDecided || stylusOnly) return false
+        updateStylusOnly(true)
+        return true
+    }
+
+    /** Applies the pressure curve to raw pen pressure (0..1). */
+    fun curvedPressure(p: Float): Float {
+        val g = if (pressureCurve == PressureCurve.CUSTOM) pressureGamma else pressureCurve.gamma
+        return p.coerceIn(0f, 1f).pow(g)
     }
 
     fun updateColorPickerStyle(v: ColorPickerStyle) { colorPickerStyle = v; prefs.edit().putString("picker", v.name).apply() }
-    fun updateStylusOnly(v: Boolean) { stylusOnly = v; prefs.edit().putBoolean("stylusOnly", v).apply() }
+    fun updateStylusOnly(v: Boolean) { stylusOnly = v; stylusDecided = true; prefs.edit().putBoolean("stylusOnly", v).apply() }
     fun updatePalmRejection(v: Boolean) { palmRejection = v; prefs.edit().putBoolean("palmRejection", v).apply() }
     fun updateLeftHanded(v: Boolean) { leftHanded = v; prefs.edit().putBoolean("leftHanded", v).apply() }
     fun updateHaptics(v: Boolean) { haptics = v; prefs.edit().putBoolean("haptics", v).apply() }
-    fun markStylusHintShown() { stylusHintShown = true; prefs.edit().putBoolean("stylusHintShown", true).apply() }
+    fun updatePenButton(v: PenButtonAction) { penButton = v; prefs.edit().putString("penButton", v.name).apply() }
+    fun updatePressureCurve(v: PressureCurve) { pressureCurve = v; prefs.edit().putString("pressureCurve", v.name).apply() }
+    fun updatePressureGamma(v: Float) { pressureGamma = v; prefs.edit().putFloat("pressureGamma", v).apply() }
+    fun updateHoldEyedropper(v: Boolean) { holdEyedropper = v; prefs.edit().putBoolean("holdEyedropper", v).apply() }
+    fun updateHoldShape(v: Boolean) { holdShape = v; prefs.edit().putBoolean("holdShape", v).apply() }
+    fun updateRecordTimelapse(v: Boolean) { recordTimelapse = v; prefs.edit().putBoolean("recordTimelapse", v).apply() }
+    fun updateBlockScreenshots(v: Boolean) { blockScreenshots = v; prefs.edit().putBoolean("blockScreenshots", v).apply() }
+    fun updateGestureTipsShown(v: Boolean) { gestureTipsShown = v; prefs.edit().putBoolean("gestureTipsShown", v).apply() }
 
     /** Empty string = follow the system language. */
     fun currentLanguageTag(): String {

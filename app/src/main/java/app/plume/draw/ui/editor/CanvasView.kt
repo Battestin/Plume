@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import app.plume.draw.AppSettings
+import app.plume.draw.PenButtonAction
 import app.plume.draw.R
 import app.plume.draw.engine.SymmetryMode
 import kotlin.math.abs
@@ -184,6 +185,7 @@ class CanvasView(context: Context) : View(context) {
         }
 
         drawSymmetryGuides(canvas, c, scale)
+        drawGuides(canvas, c, scale)
 
         c.lassoPath?.let { path ->
             linePaint.color = accentColor
@@ -196,6 +198,22 @@ class CanvasView(context: Context) : View(context) {
         c.floating?.let { f -> drawTransformBox(canvas, c, f, scale) }
 
         canvas.restore()
+
+        // Loupe while picking a color by holding: the picked color, just above the finger or pen.
+        c.holdPickColor?.let { col ->
+            val r = 26f * density
+            val cy = (downY - 56f * density).coerceAtLeast(r + 4f)
+            previewPaint.style = Paint.Style.FILL
+            previewPaint.color = col
+            canvas.drawCircle(downX, cy, r, previewPaint)
+            previewPaint.style = Paint.Style.STROKE
+            previewPaint.strokeWidth = 4f * density
+            previewPaint.color = Color.WHITE
+            canvas.drawCircle(downX, cy, r, previewPaint)
+            previewPaint.strokeWidth = 1f * density
+            previewPaint.color = Color.argb(120, 0, 0, 0)
+            canvas.drawCircle(downX, cy, r + 2.5f * density, previewPaint)
+        }
 
         if (c.sizePreview) {
             // Shows the real brush size, at the current zoom, while the size slider moves.
@@ -243,6 +261,53 @@ class CanvasView(context: Context) : View(context) {
         linePaint.pathEffect = null
     }
 
+    /** Grid and perspective lines, drawn in document space over the artwork. */
+    private fun drawGuides(canvas: Canvas, c: EditorController, scale: Float) {
+        val w = c.doc.width.toFloat()
+        val h = c.doc.height.toFloat()
+        if (c.gridOn) {
+            linePaint.pathEffect = null
+            linePaint.color = Color.argb(70, 61, 123, 255)
+            linePaint.strokeWidth = 1f / scale
+            val step = c.gridSize.coerceAtLeast(8).toFloat()
+            var x = step
+            while (x < w) { canvas.drawLine(x, 0f, x, h, linePaint); x += step }
+            var y = step
+            while (y < h) { canvas.drawLine(0f, y, w, y, linePaint); y += step }
+        }
+        if (c.perspective == PerspectiveMode.OFF) return
+        val vps = c.perspectivePointsForRuler()
+        linePaint.color = Color.argb(90, 233, 120, 60)
+        linePaint.strokeWidth = 1f / scale
+        val far = maxOf(w, h) * 3f
+        for (vp in vps) {
+            for (k in 0 until 24) {
+                val a = Math.PI * 2 * k / 24
+                canvas.drawLine(vp.x, vp.y, vp.x + (Math.cos(a) * far).toFloat(), vp.y + (Math.sin(a) * far).toFloat(), linePaint)
+            }
+        }
+        // Horizon through the vanishing points.
+        linePaint.color = Color.argb(150, 233, 120, 60)
+        linePaint.strokeWidth = 1.5f / scale
+        val first = vps.first()
+        val last = vps.last()
+        if (vps.size > 1 && kotlin.math.abs(last.x - first.x) > 1f) {
+            val slope = (last.y - first.y) / (last.x - first.x)
+            canvas.drawLine(-far, first.y - slope * (first.x + far), w + far, first.y + slope * (w + far - first.x), linePaint)
+        } else {
+            canvas.drawLine(-far, first.y, w + far, first.y, linePaint)
+        }
+        if (c.editGuides) {
+            val r = 12f * density / scale
+            for (vp in vps) {
+                handlePaint.color = Color.WHITE
+                canvas.drawCircle(vp.x, vp.y, r, handlePaint)
+                handlePaint.color = Color.rgb(233, 120, 60)
+                canvas.drawCircle(vp.x, vp.y, r * 0.6f, handlePaint)
+            }
+        }
+    }
+
     private fun drawTransformBox(canvas: Canvas, c: EditorController, f: app.plume.draw.engine.FloatingTransform, scale: Float) {
         val k = f.corners()
         boxPath.reset()
@@ -272,6 +337,39 @@ class CanvasView(context: Context) : View(context) {
     private fun handleRadiusDoc(): Float = 24f * density / currentScale()
 
     // ---------------- input ----------------
+    private val slop = 8f * density
+    private var downX = 0f
+    private var downY = 0f
+    private var lastShapeX = 0f
+    private var lastShapeY = 0f
+    private var lastButtons = 0
+    private var picking = false
+
+    /** Holding still right after touching down picks a color (setting: hold for eyedropper). */
+    private val holdPickRunnable = Runnable {
+        val c = controller ?: return@Runnable
+        if (mode == Mode.DRAW && !picking) {
+            picking = true
+            toDoc(downX, downY)
+            c.beginHoldPick(pt[0], pt[1])
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            invalidate()
+        }
+    }
+
+    /** Holding still at the end of a stroke snaps it to a clean shape (setting: hold to shape). */
+    private val shapeRunnable = Runnable {
+        val c = controller ?: return@Runnable
+        if (mode == Mode.DRAW && !picking && c.trySnapShape()) {
+            performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+        }
+    }
+
+    private fun cancelHolds() {
+        removeCallbacks(holdPickRunnable)
+        removeCallbacks(shapeRunnable)
+    }
+
     override fun onHoverEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
@@ -280,8 +378,33 @@ class CanvasView(context: Context) : View(context) {
             }
             MotionEvent.ACTION_HOVER_EXIT -> { hoverX = -1f; hoverY = -1f }
         }
+        checkPenButton(event)
         invalidate()
         return true
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS || event.actionMasked == MotionEvent.ACTION_BUTTON_RELEASE) {
+            checkPenButton(event)
+            return true
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
+    /** Reacts to the S Pen side button being pressed while the pen hovers (not while drawing). */
+    private fun checkPenButton(e: MotionEvent) {
+        val c = controller ?: return
+        if (!isStylus(e, 0)) return
+        val buttons = e.buttonState
+        val pressedNow = buttons and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
+        val wasPressed = lastButtons and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
+        lastButtons = buttons
+        if (!pressedNow || wasPressed || mode == Mode.DRAW) return
+        when (AppSettings.penButton) {
+            PenButtonAction.TOGGLE_ERASER -> c.toggleEraser()
+            PenButtonAction.UNDO -> c.undo()
+            else -> Unit // The hold actions apply when the pen touches the screen.
+        }
     }
 
     private fun isStylus(e: MotionEvent, index: Int): Boolean {
@@ -299,16 +422,13 @@ class CanvasView(context: Context) : View(context) {
 
     private fun noteStylus(c: EditorController) {
         lastStylusSeen = SystemClock.uptimeMillis()
-        if (!AppSettings.stylusOnly && !AppSettings.stylusHintShown) {
-            AppSettings.markStylusHintShown()
-            c.toast(R.string.msg_stylus_hint)
-        }
+        if (AppSettings.onStylusSeen()) c.showHud(HudKind.INFO, R.string.hud_stylus_only_auto)
     }
 
     private fun pressureOf(e: MotionEvent, index: Int, historical: Int = -1): Float {
         if (!isStylus(e, index)) return 1f
         val p = if (historical >= 0) e.getHistoricalPressure(index, historical) else e.getPressure(index)
-        return p.coerceIn(0.02f, 1f)
+        return AppSettings.curvedPressure(p).coerceIn(0.02f, 1f)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -319,6 +439,7 @@ class CanvasView(context: Context) : View(context) {
                 hoverX = -1f
                 gestureMaxPointers = 1
                 ignoringPalm = false
+                picking = false
                 val stylus = isStylus(e, 0)
                 if (stylus) noteStylus(c)
                 when {
@@ -337,18 +458,22 @@ class CanvasView(context: Context) : View(context) {
                     ignoringPalm -> Unit // more of the hand: keep ignoring
                     mode == Mode.DRAW && drawIsStylus && !newIsStylus -> Unit // palm while drawing: ignore
                     mode == Mode.DRAW && !drawIsStylus && isPalm(e, idx) -> {
+                        cancelHolds(); endPicking(c)
                         c.pointerCancel()
                         mode = Mode.NONE
                         ignoringPalm = true
                     }
                     mode == Mode.DRAW && !drawIsStylus && newIsStylus -> {
                         // The first touch was the palm; the stylus is the real input.
+                        cancelHolds(); endPicking(c)
                         c.pointerCancel()
                         startDrawing(e, idx, true)
                     }
                     mode == Mode.DRAW -> {
                         // Second finger: this is a gesture. Very short strokes were accidental.
-                        if (SystemClock.uptimeMillis() - drawStartTime < 300) c.pointerCancel()
+                        cancelHolds()
+                        if (picking) endPicking(c)
+                        else if (SystemClock.uptimeMillis() - drawStartTime < 300) c.pointerCancel()
                         else {
                             val i = e.findPointerIndex(drawPointerId)
                             if (i >= 0) { toDoc(e.getX(i), e.getY(i)); c.pointerUp(pt[0], pt[1]) }
@@ -364,16 +489,32 @@ class CanvasView(context: Context) : View(context) {
                     val i = e.findPointerIndex(drawPointerId)
                     if (i >= 0 && !drawIsStylus && isPalm(e, i)) {
                         // The contact grew into a palm: drop the stroke.
+                        cancelHolds(); endPicking(c)
                         c.pointerCancel()
                         mode = Mode.NONE
                         ignoringPalm = true
+                    } else if (i >= 0 && picking) {
+                        downX = e.getX(i); downY = e.getY(i)
+                        toDoc(e.getX(i), e.getY(i))
+                        c.holdPickAt(pt[0], pt[1])
+                        invalidate()
                     } else if (i >= 0) {
                         if (drawIsStylus) lastStylusSeen = SystemClock.uptimeMillis()
+                        val x = e.getX(i)
+                        val y = e.getY(i)
+                        if (kotlin.math.hypot(x - downX, y - downY) > slop) removeCallbacks(holdPickRunnable)
+                        if (AppSettings.holdShape && c.tool == Tool.BRUSH &&
+                            kotlin.math.hypot(x - lastShapeX, y - lastShapeY) > 1.5f * density
+                        ) {
+                            lastShapeX = x; lastShapeY = y
+                            removeCallbacks(shapeRunnable)
+                            postDelayed(shapeRunnable, 600)
+                        }
                         for (h in 0 until e.historySize) {
                             toDoc(e.getHistoricalX(i, h), e.getHistoricalY(i, h))
                             c.pointerMove(pt[0], pt[1], pressureOf(e, i, h))
                         }
-                        toDoc(e.getX(i), e.getY(i))
+                        toDoc(x, y)
                         c.pointerMove(pt[0], pt[1], pressureOf(e, i))
                     }
                 }
@@ -385,19 +526,13 @@ class CanvasView(context: Context) : View(context) {
                     // Re-anchor with the pointers that remain.
                     beginGesture(e, excludeIndex = e.actionIndex)
                 } else if (mode == Mode.DRAW && e.getPointerId(e.actionIndex) == drawPointerId) {
-                    toDoc(e.getX(e.actionIndex), e.getY(e.actionIndex))
-                    c.pointerUp(pt[0], pt[1])
-                    restoreEraserSwitch(c)
+                    finishDraw(c, e.getX(e.actionIndex), e.getY(e.actionIndex))
                     mode = Mode.NONE
                 }
             }
             MotionEvent.ACTION_UP -> {
                 when (mode) {
-                    Mode.DRAW -> {
-                        toDoc(e.x, e.y)
-                        c.pointerUp(pt[0], pt[1])
-                        restoreEraserSwitch(c)
-                    }
+                    Mode.DRAW -> finishDraw(c, e.x, e.y)
                     Mode.GESTURE -> {
                         val quick = SystemClock.uptimeMillis() - gestureStartTime < 250 && gestureTravel < 24f * density
                         if (quick && gestureMaxPointers == 2) c.undo()
@@ -411,6 +546,8 @@ class CanvasView(context: Context) : View(context) {
                 ignoringPalm = false
             }
             MotionEvent.ACTION_CANCEL -> {
+                cancelHolds()
+                endPicking(c)
                 if (mode == Mode.DRAW) c.pointerCancel()
                 restoreEraserSwitch(c)
                 mode = Mode.NONE
@@ -420,10 +557,32 @@ class CanvasView(context: Context) : View(context) {
         return true
     }
 
+    private fun finishDraw(c: EditorController, x: Float, y: Float) {
+        cancelHolds()
+        if (picking) {
+            endPicking(c)
+        } else {
+            toDoc(x, y)
+            c.pointerUp(pt[0], pt[1])
+        }
+        restoreEraserSwitch(c)
+    }
+
+    private fun endPicking(c: EditorController) {
+        if (!picking) return
+        picking = false
+        c.endHoldPick()
+        invalidate()
+    }
+
     private fun startDrawing(e: MotionEvent, index: Int, stylus: Boolean) {
         val c = controller ?: return
-        // The stylus eraser end erases without changing tools for good.
-        if (e.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER && c.tool == Tool.BRUSH) {
+        val penButtonHeld = stylus && e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
+        lastButtons = e.buttonState
+        // The stylus eraser end, or the pen button when set to "hold to erase", erases for this stroke only.
+        val eraseNow = e.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER ||
+            (penButtonHeld && AppSettings.penButton == PenButtonAction.HOLD_ERASER)
+        if (eraseNow && c.tool != Tool.ERASER) {
             toolBeforeEraser = c.tool
             c.selectTool(Tool.ERASER)
             switchedToEraser = true
@@ -431,9 +590,22 @@ class CanvasView(context: Context) : View(context) {
         drawPointerId = e.getPointerId(index)
         drawIsStylus = stylus
         drawStartTime = SystemClock.uptimeMillis()
-        toDoc(e.getX(index), e.getY(index))
+        downX = e.getX(index); downY = e.getY(index)
+        lastShapeX = downX; lastShapeY = downY
+        mode = Mode.DRAW
+        if (penButtonHeld && AppSettings.penButton == PenButtonAction.HOLD_EYEDROPPER) {
+            // Pen button held: this touch only picks colors.
+            picking = true
+            toDoc(downX, downY)
+            c.holdPickAt(pt[0], pt[1])
+            return
+        }
+        toDoc(downX, downY)
         mode = if (c.pointerDown(pt[0], pt[1], pressureOf(e, index), handleRadiusDoc())) Mode.DRAW else Mode.NONE
         if (mode == Mode.NONE) restoreEraserSwitch(c)
+        else if (AppSettings.holdEyedropper && (c.tool == Tool.BRUSH || c.tool == Tool.ERASER) && !c.editGuides) {
+            postDelayed(holdPickRunnable, 500)
+        }
     }
 
     private fun restoreEraserSwitch(c: EditorController) {
