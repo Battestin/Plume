@@ -169,6 +169,9 @@
     <string name="export_jpg">JPGで書き出す</string>
     <string name="export_png">PNGで書き出す</string>
     <string name="export_project_file">プロジェクトファイルを保存 (.plume)</string>
+    <string name="export_psd">PSDで保存（レイヤー付き）</string>
+    <string name="export_psd_desc">レイヤー、フォルダ、マスク、合成モードをすべて保持。Photoshop、Krita、GIMP、Procreate などで開けます。</string>
+    <string name="export_psd_menu">PSDで書き出す（レイヤー付き）</string>
     <string name="export_video">タイムラプス動画を書き出す</string>
     <string name="fewer_layers">レイヤーを減らす</string>
     <string name="file_format">ファイル形式</string>
@@ -375,6 +378,7 @@
     <string name="msg_project_exported">プロジェクトファイルを保存しました</string>
     <string name="msg_project_import_failed">このファイルは Plume のプロジェクトとして開けませんでした。</string>
     <string name="msg_project_imported">プロジェクトをギャラリーに追加しました</string>
+    <string name="msg_psd_saved">PSDで保存しました</string>
     <string name="msg_safe_start">前回 Plume が予期せず終了したため、ホーム画面を簡易表示で開きました。</string>
     <string name="msg_save_failed">保存に失敗しました：%1$s</string>
     <string name="msg_saved_to_pictures">ピクチャ/Plume に保存しました</string>

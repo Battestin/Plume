@@ -169,6 +169,9 @@
     <string name="export_jpg">Als JPG exportieren</string>
     <string name="export_png">Als PNG exportieren</string>
     <string name="export_project_file">Projektdatei speichern (.plume)</string>
+    <string name="export_psd">Als PSD speichern (Ebenen)</string>
+    <string name="export_psd_desc">Behält alle Ebenen, Ordner, Masken und Mischmodi. Öffnet in Photoshop, Krita, GIMP, Procreate und anderen.</string>
+    <string name="export_psd_menu">Als PSD exportieren (Ebenen)</string>
     <string name="export_video">Zeitraffer-Video exportieren</string>
     <string name="fewer_layers">Weniger Ebenen</string>
     <string name="file_format">Dateiformat</string>
@@ -375,6 +378,7 @@
     <string name="msg_project_exported">Projektdatei gespeichert</string>
     <string name="msg_project_import_failed">Diese Datei konnte nicht als Plume-Projekt geöffnet werden.</string>
     <string name="msg_project_imported">Projekt zur Galerie hinzugefügt</string>
+    <string name="msg_psd_saved">Als PSD gespeichert</string>
     <string name="msg_safe_start">Plume wurde letztes Mal unerwartet beendet, daher startet der Startbildschirm in einer einfacheren Form.</string>
     <string name="msg_save_failed">Speichern fehlgeschlagen: %1$s</string>
     <string name="msg_saved_to_pictures">In Bilder/Plume gespeichert</string>

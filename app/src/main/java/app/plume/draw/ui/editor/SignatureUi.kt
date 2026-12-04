@@ -1,5 +1,12 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import app.plume.draw.ui.SafeArea
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -191,6 +198,7 @@ private val inks = listOf(0xFF1C1915, 0xFF1F3A8A, 0xFF7A1F1F, 0xFFFFFFFF).map { 
  * A small pad to sign on, right in the app. The background is transparent, so the result is
  * a PNG of ink only. Pressure from the pen makes the line thicker or thinner.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SignaturePad(onCancel: () -> Unit, onSave: (android.graphics.Bitmap) -> Unit) {
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -214,7 +222,8 @@ private fun SignaturePad(onCancel: () -> Unit, onSave: (android.graphics.Bitmap)
         val currentInk by rememberUpdatedState(ink)
         val currentWidth by rememberUpdatedState(width)
         Surface(shape = RoundedCornerShape(24.dp), color = scheme.surface, modifier = Modifier.padding(24.dp).widthIn(max = 720.dp)) {
-            Column(Modifier.padding(20.dp)) {
+            // Scrolls when the screen is short (a phone on its side), so Save is always reachable.
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Text(stringResource(R.string.signature_draw_title), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.signature_draw_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 val padDesc = stringResource(R.string.signature_draw_title)
@@ -270,32 +279,59 @@ private fun SignaturePad(onCancel: () -> Unit, onSave: (android.graphics.Bitmap)
                         drawImage(image, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()))
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    inks.forEach { c ->
-                        val sel = c == ink
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(Color(c))
-                                .border(if (sel) 3.dp else 1.dp, if (sel) scheme.primary else scheme.outlineVariant, CircleShape)
-                                .semantics { selected = sel; contentDescription = "#%06X".format(c and 0xFFFFFF) }
-                                .clickable(role = Role.RadioButton) { ink = c },
-                        )
+                // Inks and thickness on one line; on a narrow screen, on two.
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val narrow = maxWidth < 420.dp
+                    val inkRow: @Composable () -> Unit = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            inks.forEach { c ->
+                                val sel = c == ink
+                                Box(
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(c))
+                                        .border(if (sel) 3.dp else 1.dp, if (sel) scheme.primary else scheme.outlineVariant, CircleShape)
+                                        .semantics { selected = sel; contentDescription = "#%06X".format(c and 0xFFFFFF) }
+                                        .clickable(role = Role.RadioButton) { ink = c },
+                                )
+                            }
+                        }
                     }
-                    Text(stringResource(R.string.signature_thickness), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
-                    Slider(value = width, onValueChange = { width = it }, valueRange = 2f..16f, modifier = Modifier.weight(1f))
+                    val thickness: @Composable (Modifier) -> Unit = { m ->
+                        Row(m, verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.signature_thickness), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 8.dp))
+                            Slider(value = width, onValueChange = { width = it }, valueRange = 2f..16f, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    if (narrow) {
+                        Column { inkRow(); thickness(Modifier.fillMaxWidth()) }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            inkRow()
+                            thickness(Modifier.weight(1f).padding(start = 18.dp))
+                        }
+                    }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        pad.eraseColor(0)
-                        canvas.drawBitmap(before, 0f, 0f, null)
-                        tick++
-                    }) { Text(stringResource(R.string.undo)) }
-                    TextButton(onClick = { pad.eraseColor(0); before.eraseColor(0); hasInk = false; tick++ }) { Text(stringResource(R.string.clear_pad)) }
-                    Box(Modifier.weight(1f))
-                    TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-                    Button(onClick = { onSave(pad.copy(android.graphics.Bitmap.Config.ARGB_8888, true)) }, enabled = hasInk) { Text(stringResource(R.string.save)) }
+                // Undo and Clear on one side, Cancel and Save on the other; on a narrow screen,
+                // Cancel and Save move to their own line instead of being pushed off the edge.
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            pad.eraseColor(0)
+                            canvas.drawBitmap(before, 0f, 0f, null)
+                            tick++
+                        }) { Text(stringResource(R.string.undo)) }
+                        TextButton(onClick = { pad.eraseColor(0); before.eraseColor(0); hasInk = false; tick++ }) { Text(stringResource(R.string.clear_pad)) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+                        Button(onClick = { onSave(pad.copy(android.graphics.Bitmap.Config.ARGB_8888, true)) }, enabled = hasInk) { Text(stringResource(R.string.save)) }
+                    }
                 }
             }
         }
@@ -307,6 +343,7 @@ private fun SignaturePad(onCancel: () -> Unit, onSave: (android.graphics.Bitmap)
  * slider) to size it, or send it to a corner with the buttons. Back or Cancel leave without
  * exporting.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SignaturePlacer(
     art: ImageBitmap?,
@@ -315,12 +352,17 @@ fun SignaturePlacer(
     onCancel: () -> Unit,
     onConfirm: (SignatureStamp) -> Unit,
 ) {
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BackHandler(onBack = onCancel)
-        var stamp by remember { mutableStateOf(initial) }
-        val sigAspect = signature.height / signature.width.toFloat().coerceAtLeast(1f)
-        Surface(color = Color(0xFF1E1B18), modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // Drawn as a layer in the app's own window, not as a dialog window: there the insets of the
+    // navigation bar are always known, so the buttons at the bottom are never under it.
+    BackHandler(onBack = onCancel)
+    DarkSystemBarIcons()
+    var stamp by remember { mutableStateOf(initial) }
+    val sigAspect = signature.height / signature.width.toFloat().coerceAtLeast(1f)
+    val title = stringResource(R.string.signature_place)
+    Box(Modifier.fillMaxSize()) {
+        // The Surface takes every touch, so nothing reaches the editor below.
+        Surface(color = Color(0xFF1E1B18), modifier = Modifier.fillMaxSize().semantics { paneTitle = title }) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(SafeArea.all)) {
                 Text(
                     stringResource(R.string.signature_place),
                     color = Color.White, style = MaterialTheme.typography.titleMedium,
@@ -378,7 +420,13 @@ fun SignaturePlacer(
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text(stringResource(R.string.signature_size), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
                     Slider(value = stamp.width, onValueChange = { stamp = stamp.copy(width = it) }, valueRange = 0.03f..0.9f)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Corners on one side, Cancel and Export on the other; on a narrow screen the
+                    // buttons move to their own line instead of being pushed off the edge.
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                         val m = stamp.width / 2f + 0.03f
                         @Composable
                         fun corner(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Int, x: Float, y: Float) {
@@ -386,16 +434,42 @@ fun SignaturePlacer(
                                 Icon(icon, stringResource(label), tint = Color.White)
                             }
                         }
-                        corner(Icons.Outlined.NorthWest, R.string.corner_top_left, m, 0.08f)
-                        corner(Icons.Outlined.NorthEast, R.string.corner_top_right, 1f - m, 0.08f)
-                        corner(Icons.Outlined.SouthWest, R.string.corner_bottom_left, m, 0.92f)
-                        corner(Icons.Outlined.SouthEast, R.string.corner_bottom_right, 1f - m, 0.92f)
-                        Box(Modifier.weight(1f))
-                        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel), color = Color.White) }
-                        Button(onClick = { onConfirm(stamp) }) { Text(stringResource(R.string.export)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            corner(Icons.Outlined.NorthWest, R.string.corner_top_left, m, 0.08f)
+                            corner(Icons.Outlined.NorthEast, R.string.corner_top_right, 1f - m, 0.08f)
+                            corner(Icons.Outlined.SouthWest, R.string.corner_bottom_left, m, 0.92f)
+                            corner(Icons.Outlined.SouthEast, R.string.corner_bottom_right, 1f - m, 0.92f)
+                        }
+                        Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel), color = Color.White) }
+                            Button(onClick = { onConfirm(stamp) }) { Text(stringResource(R.string.export)) }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * While a full-screen dark layer is shown, the status bar and navigation bar icons are light,
+ * so they stay visible on it. The previous look comes back when the layer closes.
+ */
+@Composable
+private fun DarkSystemBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var ctx = view.context
+        while (ctx !is android.app.Activity && ctx is android.content.ContextWrapper) ctx = ctx.baseContext
+        val window = (ctx as? android.app.Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val status = controller?.isAppearanceLightStatusBars
+        val nav = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            if (status != null) controller?.isAppearanceLightStatusBars = status
+            if (nav != null) controller?.isAppearanceLightNavigationBars = nav
         }
     }
 }

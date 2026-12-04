@@ -19,6 +19,21 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 
 ## Release notes
 
+### v0.8.0
+
+**New**
+- Save as PSD: Canvas and export › Save as PSD (layers), or Export as PSD in an artwork's menu in the gallery. You choose where (Files, Drive…). Every layer keeps its pixels, name, visibility, opacity, blend mode, clipping, lock and mask; folders stay folders. Opens in Photoshop, Krita, GIMP, Procreate, Affinity and others. Wide-color artworks are converted to sRGB.
+
+### v0.7.1
+
+**Fixed**
+- The screen to place your signature had its Cancel and Export buttons under the navigation bar on devices that use the three navigation buttons, so they could not be tapped. It now keeps clear of the bars, like the rest of the app.
+
+**Changed**
+- Every control in the app now keeps clear of the status bar, the navigation bar (at the bottom or at a side) and the camera cutout: the editor's top bar, side rail, tool dock and panels, the home screens, the gallery, the garden, and messages at the bottom. Art and backgrounds still run edge to edge.
+- The floating reference window and its bubble can no longer be dragged under a system bar, and come back into view after the screen turns.
+- On narrow screens, the buttons of the signature pad and of the signature placer move to a second line instead of being pushed off the edge. The signature pad scrolls on short screens.
+
 ### v0.7.0
 
 **New**

@@ -169,6 +169,9 @@
     <string name="export_jpg">导出 JPG</string>
     <string name="export_png">导出 PNG</string>
     <string name="export_project_file">保存项目文件 (.plume)</string>
+    <string name="export_psd">存为 PSD（含图层）</string>
+    <string name="export_psd_desc">保留所有图层、文件夹、蒙版和混合模式。可在 Photoshop、Krita、GIMP、Procreate 等中打开。</string>
+    <string name="export_psd_menu">导出为 PSD（含图层）</string>
     <string name="export_video">导出延时视频</string>
     <string name="fewer_layers">减少图层</string>
     <string name="file_format">文件格式</string>
@@ -375,6 +378,7 @@
     <string name="msg_project_exported">项目文件已保存</string>
     <string name="msg_project_import_failed">无法将此文件作为 Plume 项目打开。</string>
     <string name="msg_project_imported">项目已添加到画廊</string>
+    <string name="msg_psd_saved">已存为 PSD</string>
     <string name="msg_safe_start">Plume 上次意外关闭，因此主屏幕以简化模式打开。</string>
     <string name="msg_save_failed">保存失败：%1$s</string>
     <string name="msg_saved_to_pictures">已保存到 图片/Plume</string>

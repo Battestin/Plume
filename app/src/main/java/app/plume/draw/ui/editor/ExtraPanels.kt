@@ -1,5 +1,6 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,6 +108,7 @@ fun CanvasPanel(
     onExport: (ProjectIO.ImageFormat) -> Unit,
     onShare: (ProjectIO.ImageFormat) -> Unit,
     onExportVideo: () -> Unit,
+    onExportPsd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var format by remember { mutableStateOf(ProjectIO.ImageFormat.PNG) }
@@ -131,6 +133,16 @@ fun CanvasPanel(
                         Icon(Icons.Outlined.Share, contentDescription = null); Text("  " + stringResource(R.string.share_to_social))
                     }
                 }
+                // Every layer, folder, mask and blend mode, for Photoshop, Krita, GIMP and others.
+                OutlinedButton(onClick = onExportPsd, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Icon(Icons.Outlined.Layers, contentDescription = null); Text("  " + stringResource(R.string.export_psd))
+                }
+                Text(
+                    stringResource(R.string.export_psd_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
             GroupCard(stringResource(R.string.timelapse), Icons.Outlined.Movie) {
                 OptionRow(

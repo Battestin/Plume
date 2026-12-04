@@ -1,4 +1,4 @@
-# Plume — drawing app for Android (v0.7.0)
+# Plume — drawing app for Android (v0.8.0)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 
@@ -37,7 +37,7 @@ This code has not been compiled yet. If the first build shows errors, copy the m
 | Brush bench | A workbench of its own to try, create and adjust brushes and colors on a sheet of paper |
 | New canvas | Drag the corners to resize; size in px, mm, cm or in at 72–600 DPI; presets and saved sizes; white, cream, transparent, colored or kraft paper; paper textures (fine grain, cold-press watercolor, linen canvas, kraft), optionally also over the drawing; lined, grid or dotted paper; start from a photo; starting layers; Display P3 wide color; time-lapse per artwork |
 | Copying | Reference window (floating or split), light table to trace the reference over the canvas, matching labeled copy grid on the canvas and the reference |
-| Files | Autosave when leaving or switching apps and every 2 minutes; export PNG/JPG to Pictures/Plume; share; import an image as a layer; save and open whole projects as .plume files |
+| Files | Autosave when leaving or switching apps and every 2 minutes; export PNG/JPG to Pictures/Plume; save as a layered PSD (layers, folders, masks, blend modes, clipping, locks) for Photoshop, Krita, GIMP, Procreate and others; share; import an image as a layer; save and open whole projects as .plume files |
 | Settings | Language (system default, English, Português (Brasil), Español, Français, Deutsch, Italiano, 日本語, 简体中文), S Pen only, palm rejection, color picker style, left-handed layout, haptics |
 | Feedback | Every action shows a short status pill (e.g. "Clipped to the layer below"), toggles animate and show their state, tapping outside a panel closes it, brush size previews on the canvas while the slider moves |
 | History | Undo/redo for strokes, fills, transforms, selections and layer changes (memory budget sized to the device, 100 steps) |
@@ -66,6 +66,7 @@ app/src/main/java/app/plume/draw/
     MemoryBudget.kt        undo memory sized to the device
     History.kt             undo/redo entries
     ProjectIO.kt           project files, PNG export, image import
+    PsdWriter.kt           layered Photoshop (.psd) export
     CanvasSpec.kt          new-canvas options, paper, starting layers, saved sizes
   ui/editor/               canvas view, controller, toolbar, panels
   ui/atelier/              the two illustrated home scenes (classic atelier, glass studio), the garden outside, palettes and seasons
@@ -73,9 +74,10 @@ app/src/main/java/app/plume/draw/
   ui/hints/                names shown on stylus or mouse hover
   ui/gallery/              atelier home, gallery wall, new-canvas screen
   ui/theme/                colors (light and dark)
+  ui/SafeArea.kt           keeps every control clear of the status bar, navigation bar and cutout
 ```
 
 ## Known limits and next steps
 
 - Rendering uses the CPU. Very large canvases (4096 px) with many layers may lag; the next step is a GPU (OpenGL/Vulkan) compositor.
-- Not yet built: custom brush import, PSD export, animation, and cloud features.
+- Not yet built: custom brush import, animation, and backup to a folder of your choice (Drive, OneDrive…) without internet access.

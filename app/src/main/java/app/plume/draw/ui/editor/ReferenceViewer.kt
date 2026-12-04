@@ -1,5 +1,7 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import app.plume.draw.ui.SafeArea
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -243,13 +245,24 @@ fun BoxWithConstraintsScope.FloatingReference(c: EditorController, bitmap: Bitma
     val maxW = with(density) { maxWidth.toPx() }
     val maxH = with(density) { maxHeight.toPx() }
     val wide = maxWidth >= 600.dp
+    // The window and the bubble always stay clear of the status bar, the navigation bar and the
+    // cutout, so they can always be grabbed again (also after the screen turns).
+    val safe = SafeArea.all
+    val layoutDirection = LocalLayoutDirection.current
+    val safeL = safe.getLeft(density, layoutDirection).toFloat()
+    val safeR = safe.getRight(density, layoutDirection).toFloat()
+    val safeT = safe.getTop(density).toFloat()
+    val safeB = safe.getBottom(density).toFloat()
+    val header = with(density) { 48.dp.toPx() }
+    fun clampX(x: Float, w: Float) = x.coerceIn(safeL - w * 0.6f, (maxW - safeR - w * 0.4f).coerceAtLeast(safeL - w * 0.6f))
+    fun clampY(y: Float) = y.coerceIn(safeT, (maxH - safeB - header).coerceAtLeast(safeT))
     if (c.refW < 0f) {
         // First placement: a third of the width on tablets, half on phones; top right, below the toolbar.
         val w = maxW * (if (wide) 0.3f else 0.5f)
         val h = (w * bitmap.height / bitmap.width + with(density) { 40.dp.toPx() }).coerceAtMost(maxH * 0.5f)
         c.refW = w; c.refH = h
-        c.refX = maxW - w - with(density) { 16.dp.toPx() }
-        c.refY = with(density) { 96.dp.toPx() }
+        c.refX = maxW - safeR - w - with(density) { 16.dp.toPx() }
+        c.refY = safeT + with(density) { 72.dp.toPx() }
     }
     val minSize = with(density) { 140.dp.toPx() }
 
@@ -257,13 +270,18 @@ fun BoxWithConstraintsScope.FloatingReference(c: EditorController, bitmap: Bitma
         val bubble = with(density) { 64.dp.toPx() }
         Surface(
             modifier = Modifier
-                .offset { IntOffset(c.refX.roundToInt().coerceIn(0, (maxW - bubble).toInt()), c.refY.roundToInt().coerceIn(0, (maxH - bubble).toInt())) }
+                .offset {
+                    IntOffset(
+                        c.refX.coerceIn(safeL, (maxW - safeR - bubble).coerceAtLeast(safeL)).roundToInt(),
+                        c.refY.coerceIn(safeT, (maxH - safeB - bubble).coerceAtLeast(safeT)).roundToInt(),
+                    )
+                }
                 .size(64.dp)
                 .pointerInput(Unit) {
                     detectDragGestures { change, drag ->
                         change.consume()
-                        c.refX = (c.refX + drag.x).coerceIn(0f, maxW - bubble)
-                        c.refY = (c.refY + drag.y).coerceIn(0f, maxH - bubble)
+                        c.refX = (c.refX + drag.x).coerceIn(safeL, (maxW - safeR - bubble).coerceAtLeast(safeL))
+                        c.refY = (c.refY + drag.y).coerceIn(safeT, (maxH - safeB - bubble).coerceAtLeast(safeT))
                     }
                 },
             shape = CircleShape,
@@ -284,7 +302,7 @@ fun BoxWithConstraintsScope.FloatingReference(c: EditorController, bitmap: Bitma
 
     Surface(
         modifier = Modifier
-            .offset { IntOffset(c.refX.roundToInt(), c.refY.roundToInt()) }
+            .offset { IntOffset(clampX(c.refX, c.refW).roundToInt(), clampY(c.refY).roundToInt()) }
             .size(with(density) { c.refW.toDp() }, with(density) { c.refH.toDp() }),
         shape = RoundedCornerShape(16.dp),
         shadowElevation = 12.dp,
@@ -297,8 +315,8 @@ fun BoxWithConstraintsScope.FloatingReference(c: EditorController, bitmap: Bitma
                 dragModifier = Modifier.pointerInput(Unit) {
                     detectDragGestures { change, drag ->
                         change.consume()
-                        c.refX = (c.refX + drag.x).coerceIn(-c.refW * 0.6f, maxW - c.refW * 0.4f)
-                        c.refY = (c.refY + drag.y).coerceIn(0f, maxH - with(density) { 48.dp.toPx() })
+                        c.refX = clampX(clampX(c.refX, c.refW) + drag.x, c.refW)
+                        c.refY = clampY(clampY(c.refY) + drag.y)
                     }
                 },
                 split = false,

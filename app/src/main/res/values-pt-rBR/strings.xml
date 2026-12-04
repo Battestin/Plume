@@ -169,6 +169,9 @@
     <string name="export_jpg">Exportar JPG</string>
     <string name="export_png">Exportar PNG</string>
     <string name="export_project_file">Salvar arquivo do projeto (.plume)</string>
+    <string name="export_psd">Salvar como PSD (camadas)</string>
+    <string name="export_psd_desc">Mantém todas as camadas, pastas, máscaras e modos de mesclagem. Abre no Photoshop, Krita, GIMP, Procreate e outros.</string>
+    <string name="export_psd_menu">Exportar como PSD (camadas)</string>
     <string name="export_video">Exportar vídeo do processo</string>
     <string name="fewer_layers">Menos camadas</string>
     <string name="file_format">Formato do arquivo</string>
@@ -375,6 +378,7 @@
     <string name="msg_project_exported">Arquivo do projeto salvo</string>
     <string name="msg_project_import_failed">Este arquivo não pôde ser aberto como projeto do Plume.</string>
     <string name="msg_project_imported">Projeto adicionado à galeria</string>
+    <string name="msg_psd_saved">Salvo como PSD</string>
     <string name="msg_safe_start">O Plume fechou inesperadamente da última vez, então a tela inicial abriu de forma simplificada.</string>
     <string name="msg_save_failed">Falha ao salvar: %1$s</string>
     <string name="msg_saved_to_pictures">Salvo em Imagens/Plume</string>

@@ -169,6 +169,9 @@
     <string name="export_jpg">Exporter en JPG</string>
     <string name="export_png">Exporter en PNG</string>
     <string name="export_project_file">Enregistrer le fichier projet (.plume)</string>
+    <string name="export_psd">Enregistrer en PSD (calques)</string>
+    <string name="export_psd_desc">Garde tous les calques, dossiers, masques et modes de fusion. S\'ouvre dans Photoshop, Krita, GIMP, Procreate et d\'autres.</string>
+    <string name="export_psd_menu">Exporter en PSD (calques)</string>
     <string name="export_video">Exporter la vidéo accélérée</string>
     <string name="fewer_layers">Moins de calques</string>
     <string name="file_format">Format de fichier</string>
@@ -375,6 +378,7 @@
     <string name="msg_project_exported">Fichier projet enregistré</string>
     <string name="msg_project_import_failed">Ce fichier n\'a pas pu être ouvert comme projet Plume.</string>
     <string name="msg_project_imported">Projet ajouté à la galerie</string>
+    <string name="msg_psd_saved">Enregistré en PSD</string>
     <string name="msg_safe_start">Plume s\'est fermé de façon inattendue la dernière fois : l\'écran d\'accueil s\'ouvre en version simplifiée.</string>
     <string name="msg_save_failed">Échec de l\'enregistrement : %1$s</string>
     <string name="msg_saved_to_pictures">Enregistré dans Images/Plume</string>

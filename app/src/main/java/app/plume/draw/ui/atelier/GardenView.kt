@@ -1,5 +1,7 @@
 package app.plume.draw.ui.atelier
 
+import app.plume.draw.ui.SafeArea
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -98,7 +100,7 @@ fun GardenView(p: AtelierPalette, animate: Boolean, onClose: () -> Unit, modifie
             contentColor = p.ink,
             shape = CircleShape,
             shadowElevation = 3.dp,
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(SafeArea.top).padding(12.dp),
         ) {
             IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.garden_close)) }
         }

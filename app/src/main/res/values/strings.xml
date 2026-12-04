@@ -170,6 +170,9 @@
     <string name="export_jpg">Export JPG</string>
     <string name="export_png">Export PNG</string>
     <string name="export_project_file">Save project file (.plume)</string>
+    <string name="export_psd">Save as PSD (layers)</string>
+    <string name="export_psd_desc">Keeps every layer, folder, mask and blend mode. Opens in Photoshop, Krita, GIMP, Procreate and others.</string>
+    <string name="export_psd_menu">Export as PSD (layers)</string>
     <string name="export_video">Export time-lapse video</string>
     <string name="fewer_layers">Fewer layers</string>
     <string name="file_format">File format</string>
@@ -376,6 +379,7 @@
     <string name="msg_project_exported">Project file saved</string>
     <string name="msg_project_import_failed">This file could not be opened as a Plume project.</string>
     <string name="msg_project_imported">Project added to the gallery</string>
+    <string name="msg_psd_saved">Saved as PSD</string>
     <string name="msg_safe_start">Plume closed unexpectedly last time, so the home screen opened in a simpler form.</string>
     <string name="msg_save_failed">Saving failed: %1$s</string>
     <string name="msg_saved_to_pictures">Saved to Pictures/Plume</string>

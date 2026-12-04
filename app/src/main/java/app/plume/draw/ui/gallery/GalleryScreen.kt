@@ -1,5 +1,7 @@
 package app.plume.draw.ui.gallery
 
+import app.plume.draw.ui.SafeArea
+import androidx.compose.foundation.layout.windowInsetsPadding
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
@@ -162,6 +164,13 @@ fun GalleryScreen(vm: AppViewModel) {
         exportingId = null
         if (uri != null && id != null) vm.exportProjectFile(id, uri)
     }
+    // Layered Photoshop files (.psd), saved the same way.
+    var psdId by rememberSaveable { mutableStateOf<String?>(null) }
+    val exportPsd = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/vnd.adobe.photoshop")) { uri ->
+        val id = psdId
+        psdId = null
+        if (uri != null && id != null) vm.exportProjectPsd(id, uri)
+    }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importProjectFile(uri)
     }
@@ -250,6 +259,11 @@ fun GalleryScreen(vm: AppViewModel) {
                         val safe = info.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "artwork" }
                         exportFile.launch("$safe.plume")
                     },
+                    onExportPsd = { info ->
+                        psdId = info.id
+                        val safe = info.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "artwork" }
+                        exportPsd.launch("$safe.psd")
+                    },
                     onImport = onImport,
                 )
             }
@@ -271,7 +285,7 @@ fun GalleryScreen(vm: AppViewModel) {
             BrushBenchScreen(p, onClose = { benchOpen = false })
         }
         if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding())
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(SafeArea.bottom).padding(bottom = 24.dp))
 
         AnimatedVisibility(
             visible = showNew,
@@ -421,7 +435,7 @@ private fun AtelierHome(
             Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { barBottom = it.boundsInParent().bottom }
-                .statusBarsPadding()
+                .windowInsetsPadding(SafeArea.top)
                 .padding(12.dp),
         ) {
             val compact = maxWidth < 600.dp
@@ -496,12 +510,13 @@ private fun GalleryWall(
     onShare: (ProjectInfo) -> Unit,
     onDelete: (ProjectInfo) -> Unit,
     onExportFile: (ProjectInfo) -> Unit,
+    onExportPsd: (ProjectInfo) -> Unit,
     onImport: () -> Unit,
 ) {
     val studio = AppSettings.homeScene == HomeScene.STUDIO
     Column(Modifier.fillMaxSize().drawBehind { if (studio) drawStudioGalleryWall(p) else drawClassicGalleryWall(p) }) {
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(SafeArea.top).padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -529,7 +544,7 @@ private fun GalleryWall(
                 contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 12.dp, bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(36.dp),
                 verticalItemSpacing = 40.dp,
-                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(SafeArea.bottom),
             ) {
                 items(vm.projects, key = { it.id }) { info ->
                     FramedWork(
@@ -539,6 +554,7 @@ private fun GalleryWall(
                         hung = info.id in AppSettings.atelierPicks,
                         onToggleHung = { vm.toggleAtelierPick(info.id) },
                         onExportFile = { onExportFile(info) },
+                        onExportPsd = { onExportPsd(info) },
                         onOpen = { vm.open(info.id) },
                         onRename = { onRename(info) },
                         onExport = { vm.exportProject(info.id, it) },
@@ -563,6 +579,7 @@ private fun FramedWork(
     hung: Boolean,
     onToggleHung: () -> Unit,
     onExportFile: () -> Unit,
+    onExportPsd: () -> Unit,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onExport: (ProjectIO.ImageFormat) -> Unit,
@@ -643,6 +660,7 @@ private fun FramedWork(
                         DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { menu = false; onRename() })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_png)) }, onClick = { menu = false; onExport(ProjectIO.ImageFormat.PNG) })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_jpg)) }, onClick = { menu = false; onExport(ProjectIO.ImageFormat.JPG) })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.export_psd_menu)) }, onClick = { menu = false; onExportPsd() })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_project_file)) }, onClick = { menu = false; onExportFile() })
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
@@ -679,7 +697,7 @@ private fun SmallEasel(p: AtelierPalette, modifier: Modifier) {
 @Composable
 private fun EmptyStudio(p: AtelierPalette, onNew: () -> Unit, onImport: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 40.dp, horizontal = 24.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).windowInsetsPadding(SafeArea.bottom).padding(vertical = 40.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SmallEasel(p, Modifier.size(180.dp, 220.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.new_canvas), onClick = onNew))

@@ -1,5 +1,7 @@
 package app.plume.draw.ui.editor
 
+import app.plume.draw.ui.SafeArea
+import androidx.compose.foundation.layout.windowInsetsPadding
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -212,7 +214,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
             val refPane: @Composable (Modifier) -> Unit = { m ->
                 ReferencePane(
                     c, ref, launchReferencePicker,
-                    m.then(if (sideBySide) Modifier.statusBarsPadding().padding(top = 64.dp) else Modifier.statusBarsPadding().padding(top = 64.dp)),
+                    m.then(Modifier.windowInsetsPadding(SafeArea.top).padding(top = 64.dp)),
                 )
             }
             if (sideBySide) {
@@ -240,7 +242,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
 
         if (c.focusMode) {
             Row(
-                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+                Modifier.align(Alignment.TopEnd).windowInsetsPadding(SafeArea.top).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -259,7 +261,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
         } else {
             // ---- top: two small floating clusters, the canvas stays visible between them
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().windowInsetsPadding(SafeArea.top).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TitleCluster(c, wide, zoom, rotation, onClose, onRename = { renaming = true })
@@ -286,12 +288,13 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
                 onEditValue = { valueDialog = it },
                 modifier = Modifier
                     .align(if (railOnRight) Alignment.CenterEnd else Alignment.CenterStart)
+                    .windowInsetsPadding(SafeArea.sides)
                     .padding(horizontal = 12.dp),
             )
 
             // ---- bottom: contextual options + tool dock
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(SafeArea.bottom).padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ModeChips(c)
@@ -310,7 +313,22 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
         if (c.busy || saving) {
             LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding())
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(SafeArea.bottom).padding(bottom = 150.dp))
+
+        // Placing the signature before an export or a share: a full-screen layer over the editor.
+        if (vm.pendingExport != null) {
+            val signature = rememberSignature()
+            val art by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, c.layersVersion) {
+                val out = c.compositor.output
+                val s = (1600f / maxOf(out.width, out.height)).coerceAtMost(1f)
+                value = android.graphics.Bitmap.createScaledBitmap(
+                    out, (out.width * s).roundToInt().coerceAtLeast(1), (out.height * s).roundToInt().coerceAtLeast(1), true,
+                ).asImageBitmap()
+            }
+            if (signature != null) {
+                SignaturePlacer(art, signature, AppSettings.signStamp, onCancel = { vm.cancelSigned() }, onConfirm = { vm.confirmSigned(it) })
+            }
+        }
     }
 
     if (sharing) {
@@ -332,20 +350,6 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
             },
             onDismiss = { sharing = false },
         )
-    }
-    // Placing the signature before an export or a share.
-    if (vm.pendingExport != null) {
-        val signature = rememberSignature()
-        val art by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, c.layersVersion) {
-            val out = c.compositor.output
-            val s = (1600f / maxOf(out.width, out.height)).coerceAtMost(1f)
-            value = android.graphics.Bitmap.createScaledBitmap(
-                out, (out.width * s).roundToInt().coerceAtLeast(1), (out.height * s).roundToInt().coerceAtLeast(1), true,
-            ).asImageBitmap()
-        }
-        if (signature != null) {
-            SignaturePlacer(art, signature, AppSettings.signStamp, onCancel = { vm.cancelSigned() }, onConfirm = { vm.confirmSigned(it) })
-        }
     }
     if (c.textRequest != null) TextDialog(c)
     if (!AppSettings.gestureTipsShown && !c.focusMode) GestureTipsDialog { AppSettings.updateGestureTipsShown(true) }
@@ -652,10 +656,14 @@ private fun BoxScope.PanelHost(
 ) {
     var lastPanel by remember { mutableStateOf(Panel.LAYERS) }
     if (c.panel != Panel.NONE) lastPanel = c.panel
+    // Layered .psd: the system file picker chooses where (Files, Drive…); no permission needed.
+    val exportPsd = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/vnd.adobe.photoshop")) { uri ->
+        if (uri != null) vm.exportCurrentPsd(uri)
+    }
     val m = if (wide) {
         Modifier
             .align(if (railOnRight) Alignment.TopStart else Alignment.TopEnd)
-            .statusBarsPadding()
+            .windowInsetsPadding(SafeArea.all)
             .padding(top = 64.dp, start = 12.dp, end = 12.dp, bottom = 12.dp)
             // The layers list gets a little more room on tablets.
             .width(if (lastPanel == Panel.LAYERS) 430.dp else 380.dp)
@@ -663,7 +671,7 @@ private fun BoxScope.PanelHost(
     } else {
         Modifier
             .align(Alignment.BottomCenter)
-            .navigationBarsPadding()
+            .windowInsetsPadding(SafeArea.bottom)
             .padding(8.dp)
             .fillMaxWidth()
             .heightIn(max = 560.dp)
@@ -697,6 +705,10 @@ private fun BoxScope.PanelHost(
                     onExport = { vm.requestExport(it) },
                     onShare = onShare,
                     onExportVideo = { vm.exportTimelapse() },
+                    onExportPsd = {
+                        val safe = c.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "artwork" }
+                        exportPsd.launch("$safe.psd")
+                    },
                     modifier = inner,
                 )
             }

@@ -1,5 +1,6 @@
 package app.plume.draw
 
+import app.plume.draw.engine.PsdWriter
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -428,6 +429,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             AppSettings.forgetAtelierPick(id)
             refresh()
         }
+    }
+
+    /** Saves the open artwork as a layered Photoshop file (.psd) where the user chose. */
+    fun exportCurrentPsd(uri: Uri) {
+        val c = editor ?: return
+        viewModelScope.launch {
+            val composite = c.flattened()
+            val snapshot = c.doc.snapshot()
+            val ok = withContext(Dispatchers.IO) { writePsd(uri, snapshot, composite) }
+            snapshot.layers.forEach { it.bitmap.recycle(); it.mask?.recycle() }
+            composite.recycle()
+            c.toast(if (ok) R.string.msg_psd_saved else R.string.msg_export_failed)
+        }
+    }
+
+    /** Same as [exportCurrentPsd], for an artwork in the gallery. */
+    fun exportProjectPsd(id: String, uri: Uri) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val (_, doc) = ProjectIO.load(ctx, id)
+                    val comp = Compositor(doc.width, doc.height, doc.colorSpace)
+                    comp.render(doc.layers, null, { doc.shown(it) }, { doc.effectiveOpacity(it) }) { it.bitmap }
+                    writePsd(uri, doc, comp.output).also { doc.layers.forEach { l -> l.bitmap.recycle(); l.mask?.recycle() } }
+                }.getOrDefault(false)
+            }
+            galleryMessage = UiText(if (ok) R.string.msg_psd_saved else R.string.msg_export_failed)
+        }
+    }
+
+    /** Writes the .psd; on any failure (also running out of memory) the half-written file is removed. */
+    private fun writePsd(uri: Uri, doc: Document, composite: Bitmap): Boolean {
+        val ok = runCatching {
+            ctx.contentResolver.openOutputStream(uri, "wt")?.use {
+                PsdWriter.write(doc, composite, it, java.io.File(ctx.cacheDir, "psd"))
+            } != null
+        }.getOrDefault(false)
+        if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+        return ok
     }
 
     /** Saves the whole artwork as a .plume file where the user chose (Drive, Files, …). */
