@@ -11,13 +11,34 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 ## Publish
 
 1. **Releases › Draft a new release**.
-2. **Choose a tag**: type the new tag (for example `v0.4.1`) and pick **Create new tag on publish**.
+2. **Choose a tag**: type the new tag (for example `v0.5.0`) and pick **Create new tag on publish**.
 3. **Target**: `main` (or the exact commit for an older version).
-4. **Release title**: `Plume v0.4.1`.
+4. **Release title**: `Plume v0.5.0`.
 5. Paste the notes, then **Publish release**.
-6. Wait about 5–10 minutes: `plume-v0.4.1.apk` appears under **Assets**.
+6. Wait about 5–10 minutes: `plume-v0.5.0.apk` appears under **Assets**.
 
 ## Release notes
+
+### v0.5.0
+
+**New**
+- Names on hover: hold the S Pen (or a mouse) over a button or tool without touching, and its name and what it does appear.
+- Transform has three shapes: Free (move, scale, rotate), Perspective (drag each corner on its own) and Mesh (bend the piece with a grid of points).
+- Paper textures for new canvases: fine grain, cold-press watercolor, linen canvas and kraft. They can also sit over the drawing, so the grain shows through the paint.
+- In the atelier, tap the window to look out at the garden.
+
+**Changed**
+- The atelier has softer, more natural light (light on the wall, sunlight on the floor, soft shadows) and sits below the title bar instead of under it.
+- Only the things themselves react to a tap: the wall opens the gallery, the easel starts a canvas, the window opens the garden. Furniture, the floor and the curtains do nothing.
+- Clearer names, as other drawing apps call them: Clipping mask, QuickShape, Fade out / Two colors (gradient), Whole-stroke eraser, Fit to screen, and others. Many Portuguese texts were reviewed.
+- Starting layers on the new canvas screen are a clear list ("Sketch, ink and color").
+
+**Fixed**
+- Gradient: tapping the canvas no longer freezes or crashes the app. The gradient is drawn only while you drag, and only inside the selection.
+- If the app ever closes by itself right after opening, the next start opens the home screen in a simpler form, so it cannot keep crashing.
+- Lasso: the selection follows the drawn outline exactly, with a preview while drawing.
+- Falling petals and fireflies now stay outside, behind the window frames.
+- Moving and drawing are smoother: the screen updates once per frame, autosave waits until you pause, the home screen is fully stopped while you draw, and undo memory adapts to the device.
 
 ### v0.4.1
 

@@ -30,7 +30,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Minimize
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.VerticalSplit
-import androidx.compose.material3.Icon
+import app.plume.draw.ui.hints.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface

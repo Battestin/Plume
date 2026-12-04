@@ -82,6 +82,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         autosaveJob = viewModelScope.launch {
             while (true) {
                 delay(120_000)
+                // Copying the layers takes a moment: wait for a pause in drawing, never mid-stroke.
+                while (editor === c && !c.idleFor(4_000)) delay(1_000)
                 if (editor === c && c.modified && !c.busy) save(c)
             }
         }
@@ -93,9 +95,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         frameJob?.cancel()
         frameJob = viewModelScope.launch {
             delay(400)
-            val frame = c.compositor.output.copy(Bitmap.Config.ARGB_8888, false)
+            // A small copy is enough for a video frame and much quicker than copying the canvas.
+            val out = c.compositor.output
+            val s = minOf(1f, Timelapse.FRAME_SIDE.toFloat() / maxOf(out.width, out.height))
+            val frame = Bitmap.createScaledBitmap(out, (out.width * s).toInt().coerceAtLeast(16), (out.height * s).toInt().coerceAtLeast(16), true)
             withContext(Dispatchers.IO) { runCatching { Timelapse.capture(ctx, c.projectId, frame) } }
-            frame.recycle()
+            if (frame !== out) frame.recycle()
         }
     }
 
@@ -171,7 +176,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val reference = c.reference
             c.markSaved()
             withContext(Dispatchers.IO) { ProjectIO.save(ctx, c.projectId, name, snapshot, composite, reference) }
-            snapshot.layers.forEach { it.bitmap.recycle() }
+            snapshot.layers.forEach { it.bitmap.recycle(); it.mask?.recycle() }
             composite.recycle()
             thumbsVersion++
         } catch (e: Exception) {

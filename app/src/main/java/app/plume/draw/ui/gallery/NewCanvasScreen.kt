@@ -58,8 +58,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Button
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import app.plume.draw.ui.hints.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
@@ -122,6 +124,14 @@ import app.plume.draw.engine.CanvasPreset
 import app.plume.draw.engine.CanvasPresetStore
 import app.plume.draw.engine.CanvasSpec
 import app.plume.draw.engine.PaperLines
+import app.plume.draw.engine.PaperTexture
+import app.plume.draw.engine.PaperTextures
+import android.graphics.Bitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import app.plume.draw.engine.PaperType
 import app.plume.draw.engine.ProjectIO
 import app.plume.draw.engine.SizeUnit
@@ -247,6 +257,8 @@ fun NewCanvasScreen(
     var paperColor by rememberSaveable { mutableIntStateOf(paperSwatches[1]) }
     var hex by rememberSaveable { mutableStateOf("") }
     var lines by rememberSaveable { mutableStateOf(PaperLines.NONE) }
+    var texture by rememberSaveable { mutableStateOf(PaperTexture.NONE) }
+    var textureOver by rememberSaveable { mutableStateOf(false) }
     var wideColor by rememberSaveable { mutableStateOf(false) }
     var startLayers by rememberSaveable { mutableStateOf(StartLayers.ONE) }
     var layerCount by rememberSaveable { mutableIntStateOf(3) }
@@ -278,11 +290,13 @@ fun NewCanvasScreen(
     fun spec(specName: String) = CanvasSpec(
         name = specName, width = w, height = h, unit = unit, dpi = dpi, paper = paper, paperColor = paperColor,
         lines = lines, wideColor = wideColor, startLayers = startLayers, customLayerCount = layerCount, timelapse = timelapse,
+        texture = texture, textureOver = textureOver,
     )
     fun applyPreset(s: CanvasSpec) {
         unit = s.unit; dpi = s.dpi; setSize(s.width, s.height)
         paper = s.paper; paperColor = s.paperColor; lines = s.lines; wideColor = s.wideColor
         startLayers = s.startLayers; layerCount = s.customLayerCount; timelapse = s.timelapse
+        texture = s.texture; textureOver = s.textureOver
     }
 
     // Reload the small preview after the screen is recreated (rotation, language change).
@@ -333,6 +347,7 @@ fun NewCanvasScreen(
                 val sizer: @Composable (Modifier) -> Unit = { m ->
                     CanvasSizer(
                         p = p, w = w, h = h, lock = lock, paper = paper, paperColor = paperColor, lines = lines, dpi = dpi,
+                        texture = texture,
                         photo = photoThumb.takeIf { photo != null && photoUse != PhotoUse.REFERENCE },
                         onResize = { nw, nh -> setSize(nw, nh) },
                         modifier = m,
@@ -453,6 +468,12 @@ fun NewCanvasScreen(
                             )
                         }
                     }
+                    Text(stringResource(R.string.paper_texture), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    TexturePicker(texture) { texture = it }
+                    if (texture != PaperTexture.NONE) {
+                        LabeledSwitch(stringResource(R.string.texture_over_drawing), textureOver, { textureOver = it })
+                        Text(stringResource(R.string.texture_over_drawing_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
                     Text(stringResource(R.string.paper_lines), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     SegmentedChoice(PaperLines.entries, lines, { stringResource(it.labelRes) }, { lines = it })
                     if (lines != PaperLines.NONE) {
@@ -504,7 +525,21 @@ fun NewCanvasScreen(
                             Text(stringResource(R.string.color_p3_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
 
                             Text(stringResource(R.string.starting_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-                            SegmentedChoice(StartLayers.entries, startLayers, { stringResource(it.labelRes) }, { startLayers = it })
+                            // A list rather than buttons side by side, so longer names are never cut short.
+                            StartLayers.entries.forEach { option ->
+                                val chosen = startLayers == option
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .selectable(selected = chosen, role = Role.RadioButton) { startLayers = option }
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = chosen, onClick = null)
+                                    Text(stringResource(option.labelRes), modifier = Modifier.padding(start = 12.dp))
+                                }
+                            }
                             if (startLayers == StartLayers.CUSTOM) {
                                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { layerCount = (layerCount - 1).coerceAtLeast(1) }, enabled = layerCount > 1) {
@@ -552,6 +587,35 @@ fun NewCanvasScreen(
         RenameDialog(stringResource(R.string.save_as_my_size), "$w × $h", onDismiss = { savingPreset = false }) {
             CanvasPresetStore.add(spec(it.trim().ifBlank { "$w × $h" }))
             savingPreset = false
+        }
+    }
+}
+
+/** Texture choices, each shown as a small swatch of the real surface. */
+@Composable
+private fun TexturePicker(selected: PaperTexture, onPick: (PaperTexture) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PaperTexture.entries.forEach { t ->
+            val chosen = t == selected
+            val swatch by produceState<ImageBitmap?>(null, t) {
+                value = withContext(Dispatchers.Default) { PaperTextures.tile(t)?.let { Bitmap.createBitmap(it, 0, 0, 160, 160).asImageBitmap() } }
+            }
+            Column(
+                Modifier
+                    .width(84.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(if (chosen) 2.dp else 1.dp, if (chosen) scheme.primary else scheme.outlineVariant, RoundedCornerShape(12.dp))
+                    .semantics { this.selected = chosen }
+                    .clickable(role = Role.RadioButton) { onPick(t) }
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp))) {
+                    swatch?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                }
+                Text(stringResource(t.labelRes), fontSize = 11.sp, maxLines = 2, lineHeight = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            }
         }
     }
 }
@@ -638,6 +702,7 @@ private fun CanvasSizer(
     paperColor: Int,
     lines: PaperLines,
     dpi: Int,
+    texture: PaperTexture,
     photo: ImageBitmap?,
     onResize: (Int, Int) -> Unit,
     modifier: Modifier,
@@ -680,6 +745,9 @@ private fun CanvasSizer(
         val center = Offset(areaW / 2f, areaH * 0.44f)
         val touch = with(density) { 32.dp.toPx() }
         var snapped by remember { mutableStateOf<String?>(null) }
+        val texTile by produceState<ImageBitmap?>(null, texture) {
+            value = withContext(Dispatchers.Default) { PaperTextures.tile(texture)?.asImageBitmap() }
+        }
 
         Canvas(
             Modifier
@@ -760,6 +828,14 @@ private fun CanvasSizer(
                 }
             } else {
                 drawRect(paperPreview(paper, paperColor), rect.topLeft, rect.size)
+            }
+            texTile?.let { tile ->
+                if (paper != PaperType.TRANSPARENT) {
+                    drawRect(
+                        ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated)), rect.topLeft, rect.size,
+                        blendMode = BlendMode.Multiply,
+                    )
+                }
             }
             if (photo != null) {
                 val s = min(rect.width / photo.width, rect.height / photo.height)

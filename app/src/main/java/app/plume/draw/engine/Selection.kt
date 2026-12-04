@@ -21,7 +21,22 @@ enum class SelectionMode(val labelRes: Int) {
  */
 class Selection private constructor(val mask: Bitmap, val bounds: Rect) {
 
-    fun copy(): Selection = Selection(mask.copy(Bitmap.Config.ALPHA_8, true), Rect(bounds))
+    /**
+     * The edge of the selection as a shape, in document pixels, when it is known (lasso
+     * selections and their combinations). Drawn as a dashed line so the edge is exact on screen.
+     */
+    var outline: Path? = null
+        internal set
+
+    fun copy(): Selection = Selection(mask.copy(Bitmap.Config.ALPHA_8, true), Rect(bounds)).also { c ->
+        c.outline = outline?.let { Path(it) }
+    }
+
+    /** A copy of [outline] moved by [m] (for selections that move with transformed pixels). */
+    fun outlineMoved(m: android.graphics.Matrix): Path? = outline?.let { Path(it).apply { transform(m) } }
+
+    /** Wraps [mask] with a known outline. */
+    fun withOutline(p: Path?): Selection = also { outline = p }
 
     val isEmpty: Boolean get() = bounds.isEmpty
 
@@ -52,7 +67,7 @@ class Selection private constructor(val mask: Bitmap, val bounds: Rect) {
             rf.roundOut(r)
             r.inset(-1, -1)
             if (!r.intersect(0, 0, w, h)) r.setEmpty()
-            return Selection(m, r)
+            return Selection(m, r).also { it.outline = Path(path) }
         }
 
         /** Builds a selection from a boolean pixel mask (used by the magic wand). */
@@ -84,6 +99,12 @@ class Selection private constructor(val mask: Bitmap, val bounds: Rect) {
                 }
                 SelectionMode.REPLACE -> Unit
             }
+            // The edge follows when both shapes are known; otherwise only the tint shows the area.
+            val a = current.outline
+            val b = incoming.outline
+            result.outline = if (a != null && b != null) {
+                Path().apply { op(a, b, if (mode == SelectionMode.SUBTRACT) Path.Op.DIFFERENCE else Path.Op.UNION) }
+            } else null
             return if (result.isEmpty) null else result
         }
 
@@ -94,7 +115,7 @@ class Selection private constructor(val mask: Bitmap, val bounds: Rect) {
             c.drawColor(Color.BLACK)
             val p = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
             c.drawBitmap(current.mask, 0f, 0f, p)
-            return Selection(m, Rect(0, 0, w, h))
+            return Selection(m, Rect(0, 0, w, h)).also { it.outline = current.outline?.let { o -> Path(o) } }
         }
     }
 }

@@ -11,6 +11,8 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import app.plume.draw.engine.BrushStore
 import app.plume.draw.engine.CanvasPresetStore
+import app.plume.draw.engine.MemoryBudget
+import app.plume.draw.ui.hints.HoverHintHost
 import app.plume.draw.engine.PaletteStore
 import app.plume.draw.ui.editor.EditorScreen
 import app.plume.draw.ui.gallery.GalleryScreen
@@ -25,6 +27,11 @@ class MainActivity : AppCompatActivity() {
         BrushStore.init(applicationContext)
         PaletteStore.init(applicationContext)
         CanvasPresetStore.init(applicationContext)
+        MemoryBudget.init(applicationContext)
+        if (savedInstanceState == null) {
+            AppSettings.beginLaunch()
+            window.decorView.postDelayed({ AppSettings.launchSucceeded() }, 8_000)
+        }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Files handed to the share sheet are temporary; remove leftovers from earlier sessions.
@@ -44,11 +51,16 @@ class MainActivity : AppCompatActivity() {
                 else ActivityInfo.COLOR_MODE_DEFAULT
             }
             PlumeTheme {
-                val editor = vm.editor
-                if (editor != null) {
-                    EditorScreen(editor, vm)
-                } else {
-                    GalleryScreen(vm)
+                // Names of buttons appear while the pen hovers over them.
+                HoverHintHost {
+                    // Only one screen exists at a time: while drawing, the atelier and its
+                    // animations are gone entirely, so all the work goes to the canvas.
+                    val editor = vm.editor
+                    if (editor != null) {
+                        EditorScreen(editor, vm)
+                    } else {
+                        GalleryScreen(vm)
+                    }
                 }
             }
         }
@@ -56,6 +68,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        AppSettings.launchSucceeded()
         // Not during a language change: the screen is only being rebuilt.
         if (!isChangingConfigurations) vm.autosave()
     }

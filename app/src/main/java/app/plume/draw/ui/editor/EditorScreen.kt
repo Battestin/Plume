@@ -76,7 +76,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import app.plume.draw.ui.hints.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -118,6 +118,8 @@ import app.plume.draw.AppViewModel
 import app.plume.draw.engine.ProjectIO
 import app.plume.draw.engine.Timelapse
 import app.plume.draw.R
+import app.plume.draw.engine.TransformMode
+import app.plume.draw.ui.hints.hoverHint
 import app.plume.draw.engine.RulerMode
 import app.plume.draw.engine.SelectionMode
 import app.plume.draw.engine.SymmetryMode
@@ -743,7 +745,10 @@ private fun Dock(c: EditorController, wide: Boolean) {
         GlassSurface(shape = RoundedCornerShape(28.dp)) {
             Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 toolItems.forEach { item ->
-                    ToolButton(item.icon, stringResource(item.tool.labelRes), selected = c.tool == item.tool) {
+                    ToolButton(
+                        item.icon, stringResource(item.tool.labelRes), selected = c.tool == item.tool,
+                        hint = stringResource(item.tool.labelRes) + " · " + stringResource(item.tool.hintRes),
+                    ) {
                         haptic(); c.selectTool(item.tool)
                     }
                 }
@@ -774,7 +779,7 @@ private fun Dock(c: EditorController, wide: Boolean) {
 }
 
 @Composable
-private fun ToolButton(icon: ImageVector, label: String, selected: Boolean, badge: Boolean = false, onClick: () -> Unit) {
+private fun ToolButton(icon: ImageVector, label: String, selected: Boolean, badge: Boolean = false, hint: String? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (selected) scheme.primary else Color.Transparent, label = "toolBg")
     val fg by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurface, label = "toolFg")
@@ -785,10 +790,11 @@ private fun ToolButton(icon: ImageVector, label: String, selected: Boolean, badg
             .clip(CircleShape)
             .background(bg)
             .semantics { this.selected = selected }
+            .hoverHint(hint ?: label)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
+        androidx.compose.material3.Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
         if (badge && !selected) {
             // A small dot: this assist is on even while its panel is closed.
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(7.dp).clip(CircleShape).background(scheme.primary))
@@ -823,15 +829,19 @@ private fun ToolOptionsBar(c: EditorController) {
                     }
                     Tool.LASSO -> SelectionModeChips(c)
                     Tool.ERASER -> EraserMode.entries.forEach { m ->
-                        ToggleChip(c.eraserMode == m, stringResource(m.labelRes)) { if (it) c.eraserMode = m }
+                        ToggleChip(c.eraserMode == m, stringResource(m.labelRes), stringResource(m.hintRes)) { if (it) c.eraserMode = m }
                     }
                     Tool.SMUDGE -> SmudgeMode.entries.forEach { m ->
                         ToggleChip(c.smudgeMode == m, stringResource(m.labelRes)) { if (it) c.smudgeMode = m }
                     }
                     Tool.GRADIENT -> GradientMode.entries.forEach { m ->
-                        ToggleChip(c.gradientMode == m, stringResource(m.labelRes)) { if (it) c.gradientMode = m }
+                        ToggleChip(c.gradientMode == m, stringResource(m.labelRes), stringResource(m.hintRes)) { if (it) c.gradientMode = m }
                     }
                     Tool.TRANSFORM -> {
+                        TransformMode.entries.forEach { m ->
+                            ToggleChip(c.transformMode == m, stringResource(m.labelRes), stringResource(m.hintRes)) { if (it) c.setTransformShape(m) }
+                        }
+                        Box(Modifier.size(1.dp, 24.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         IconButton(onClick = { c.flipTransform(true) }) {
                             Icon(Icons.Outlined.Flip, contentDescription = stringResource(R.string.flip_horizontal))
                         }
@@ -871,9 +881,10 @@ private fun ToolOptionsBar(c: EditorController) {
 
 /** On/off chip that shows a check mark when on, so its state is never ambiguous. */
 @Composable
-private fun ToggleChip(on: Boolean, label: String, onChange: (Boolean) -> Unit) {
+private fun ToggleChip(on: Boolean, label: String, hint: String? = null, onChange: (Boolean) -> Unit) {
     val haptic = rememberHaptic()
     FilterChip(
+        modifier = Modifier.hoverHint(hint),
         selected = on,
         onClick = { haptic(); onChange(!on) },
         label = { Text(label) },

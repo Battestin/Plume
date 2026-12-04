@@ -148,6 +148,22 @@ object AppSettings {
     fun updateHoldEyedropper(v: Boolean) { holdEyedropper = v; prefs.edit().putBoolean("holdEyedropper", v).apply() }
     fun updateHoldShape(v: Boolean) { holdShape = v; prefs.edit().putBoolean("holdShape", v).apply() }
     fun updateRecordTimelapse(v: Boolean) { recordTimelapse = v; prefs.edit().putBoolean("recordTimelapse", v).apply() }
+    /**
+     * True when the last launch did not get far (the app closed by itself soon after opening).
+     * The home screen then starts in a simpler form, so a problem there cannot repeat on every launch.
+     */
+    var safeStart = false
+        private set
+
+    fun beginLaunch() {
+        safeStart = !prefs.getBoolean("lastLaunchOk", true)
+        prefs.edit().putBoolean("lastLaunchOk", false).commit()
+    }
+
+    fun launchSucceeded() {
+        if (!prefs.getBoolean("lastLaunchOk", true)) prefs.edit().putBoolean("lastLaunchOk", true).apply()
+    }
+
     /** Hangs a work in the atelier or takes it down. False when the wall is already full. */
     fun toggleAtelierPick(id: String): Boolean {
         val next = when {

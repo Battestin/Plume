@@ -192,8 +192,10 @@ class CanvasView(context: Context) : View(context) {
 
         c.selection?.let { sel ->
             selectionPaint.color = accentColor
-            selectionPaint.alpha = 56
+            selectionPaint.alpha = 44
             canvas.drawBitmap(sel.mask, 0f, 0f, selectionPaint)
+            // The exact edge: a light line under a dark dashed one, readable on any color.
+            sel.outline?.let { o -> drawDashedEdge(canvas, o, scale) }
         }
 
         drawSymmetryGuides(canvas, c, scale)
@@ -201,10 +203,16 @@ class CanvasView(context: Context) : View(context) {
         drawCopyGrid(canvas, c, scale)
 
         c.lassoPath?.let { path ->
+            // What will be selected, including the straight line that closes the shape.
+            selectionPaint.color = accentColor
+            selectionPaint.alpha = 40
+            selectionPaint.style = Paint.Style.FILL
+            canvas.drawPath(path, selectionPaint)
+            drawDashedEdge(canvas, path, scale)
             linePaint.color = accentColor
-            linePaint.strokeWidth = 2f / scale
-            linePaint.pathEffect = DashPathEffect(floatArrayOf(8f / scale, 6f / scale), 0f)
-            canvas.drawPath(path, linePaint)
+            linePaint.strokeWidth = 1.5f * density / scale
+            linePaint.pathEffect = DashPathEffect(floatArrayOf(4f * density / scale, 4f * density / scale), 0f)
+            canvas.drawLine(c.lastX, c.lastY, c.lassoStartX, c.lassoStartY, linePaint)
             linePaint.pathEffect = null
         }
 
@@ -275,6 +283,16 @@ class CanvasView(context: Context) : View(context) {
     }
 
     private val tracePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val edgeLight = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(220, 255, 255, 255) }
+    private val edgeDark = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(230, 20, 20, 20) }
+
+    private fun drawDashedEdge(canvas: Canvas, path: android.graphics.Path, scale: Float) {
+        edgeLight.strokeWidth = 2.5f * density / scale
+        edgeDark.strokeWidth = 1.2f * density / scale
+        edgeDark.pathEffect = DashPathEffect(floatArrayOf(5f * density / scale, 4f * density / scale), 0f)
+        canvas.drawPath(path, edgeLight)
+        canvas.drawPath(path, edgeDark)
+    }
     private val copyGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val cellLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(220, 30, 30, 30) }
     private val cellLabelHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -370,19 +388,38 @@ class CanvasView(context: Context) : View(context) {
 
     private fun drawTransformBox(canvas: Canvas, c: EditorController, f: app.plume.draw.engine.FloatingTransform, scale: Float) {
         val k = f.corners()
-        boxPath.reset()
-        boxPath.moveTo(k[0], k[1]); boxPath.lineTo(k[2], k[3]); boxPath.lineTo(k[4], k[5]); boxPath.lineTo(k[6], k[7]); boxPath.close()
         linePaint.color = accentColor
         linePaint.strokeWidth = 2f / scale
-        canvas.drawPath(boxPath, linePaint)
-
         val r = 9f * density / scale
+        val mesh = f.mesh
+        if (f.mode == app.plume.draw.engine.TransformMode.MESH && mesh != null) {
+            // Mesh: the grid lines and a handle on every point.
+            val n = app.plume.draw.engine.FloatingTransform.MESH_CELLS
+            linePaint.strokeWidth = 1.5f / scale
+            for (j in 0..n) for (i in 0..n) {
+                val a = (j * (n + 1) + i) * 2
+                if (i < n) canvas.drawLine(mesh[a], mesh[a + 1], mesh[a + 2], mesh[a + 3], linePaint)
+                if (j < n) canvas.drawLine(mesh[a], mesh[a + 1], mesh[a + (n + 1) * 2], mesh[a + (n + 1) * 2 + 1], linePaint)
+            }
+            for (i in 0 until mesh.size / 2) {
+                handlePaint.color = Color.WHITE
+                canvas.drawCircle(mesh[i * 2], mesh[i * 2 + 1], r * 0.8f, handlePaint)
+                handlePaint.color = accentColor
+                canvas.drawCircle(mesh[i * 2], mesh[i * 2 + 1], r * 0.45f, handlePaint)
+            }
+            return
+        }
+        boxPath.reset()
+        boxPath.moveTo(k[0], k[1]); boxPath.lineTo(k[2], k[3]); boxPath.lineTo(k[4], k[5]); boxPath.lineTo(k[6], k[7]); boxPath.close()
+        canvas.drawPath(boxPath, linePaint)
         for (i in 0 until 4) {
             handlePaint.color = Color.WHITE
             canvas.drawCircle(k[i * 2], k[i * 2 + 1], r, handlePaint)
             handlePaint.color = accentColor
             canvas.drawCircle(k[i * 2], k[i * 2 + 1], r * 0.6f, handlePaint)
         }
+        // Distort moves corners only: no rotation handle.
+        if (f.mode == app.plume.draw.engine.TransformMode.DISTORT) return
         val rot = c.rotationHandle(f, handleRadiusDoc())
         val mx = (k[0] + k[2]) / 2f
         val my = (k[1] + k[3]) / 2f

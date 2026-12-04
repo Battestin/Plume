@@ -24,6 +24,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import app.plume.draw.ui.atelier.GardenView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,7 +61,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
+import app.plume.draw.ui.hints.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -133,6 +139,7 @@ fun GalleryScreen(vm: AppViewModel) {
     var renaming by remember { mutableStateOf<ProjectInfo?>(null) }
     var deleting by remember { mutableStateOf<ProjectInfo?>(null) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var gardenOpen by rememberSaveable { mutableStateOf(false) }
     var sharing by remember { mutableStateOf<ProjectInfo?>(null) }
     val context = LocalContext.current
     val shareTitle = stringResource(R.string.share)
@@ -156,6 +163,14 @@ fun GalleryScreen(vm: AppViewModel) {
     LaunchedEffect(vm.galleryMessage) {
         if (msg != null) { snackbar.showSnackbar(msg); vm.galleryMessage = null }
     }
+    val safeStartMsg = stringResource(R.string.msg_safe_start)
+    var safeStartShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (AppSettings.safeStart && !safeStartShown) {
+            safeStartShown = true
+            snackbar.showSnackbar(safeStartMsg)
+        }
+    }
     BackHandler(enabled = view == HomeView.GALLERY && !showNew) { view = HomeView.ATELIER }
 
     // The works chosen for the wall hang first; empty spots show the latest works.
@@ -163,6 +178,8 @@ fun GalleryScreen(vm: AppViewModel) {
     val recent = (picks + vm.projects.filter { it !in picks }).take(ATELIER_WALL)
     val recentKey = recent.map { it.id to it.modified }
     val works by produceState(emptyList<ImageBitmap?>(), recentKey, vm.thumbsVersion) {
+        // After a launch that closed by itself, the wall stays empty for this session.
+        if (AppSettings.safeStart) return@produceState
         value = withContext(Dispatchers.IO) {
             recent.map { info -> runCatching { BitmapFactory.decodeFile(info.thumbnail.path)?.asImageBitmap() }.getOrNull() }
         }
@@ -190,8 +207,10 @@ fun GalleryScreen(vm: AppViewModel) {
                     p = p,
                     count = vm.projects.size,
                     works = works,
+                    animate = !AppSettings.safeStart && !gardenOpen && !showNew && !settingsOpen,
                     onGallery = { view = HomeView.GALLERY },
                     onNew = { showNew = true },
+                    onWindow = { gardenOpen = true },
                     onSettings = { settingsOpen = true },
                 )
                 HomeView.GALLERY -> GalleryWall(
@@ -211,6 +230,14 @@ fun GalleryScreen(vm: AppViewModel) {
                     onImport = onImport,
                 )
             }
+        }
+        // The garden outside the window (a small surprise behind the French doors).
+        AnimatedVisibility(
+            visible = gardenOpen && view == HomeView.ATELIER,
+            enter = fadeIn(tween(if (reduceMotion) 120 else 450)),
+            exit = fadeOut(tween(if (reduceMotion) 120 else 300)),
+        ) {
+            GardenView(p, animate = !AppSettings.safeStart, onClose = { gardenOpen = false }, modifier = Modifier.fillMaxSize())
         }
         if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding())
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
@@ -290,6 +317,7 @@ private fun startNames(): StartNames {
         sketch = stringResource(R.string.layer_sketch),
         ink = stringResource(R.string.layer_ink),
         color = stringResource(R.string.layer_color),
+        texture = stringResource(R.string.layer_texture),
     )
 }
 
@@ -300,21 +328,37 @@ private fun AtelierHome(
     p: AtelierPalette,
     count: Int,
     works: List<ImageBitmap?>,
+    animate: Boolean,
     onGallery: () -> Unit,
     onNew: () -> Unit,
+    onWindow: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    // The room starts below the title bar (on a ceiling band), so the bar never covers it.
+    val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
+    var barBottom by remember { mutableFloatStateOf(0f) }
+    val fallback = with(LocalDensity.current) { 88.dp.toPx() }
     Box(Modifier.fillMaxSize()) {
         AtelierView(
             p = p,
             works = works,
             galleryLabel = stringResource(R.string.open_gallery),
             easelLabel = stringResource(R.string.easel_new_canvas),
+            windowLabel = stringResource(R.string.window_garden),
+            topInset = if (barBottom > 0f) barBottom else statusTop + fallback,
+            animate = animate,
             onOpenGallery = onGallery,
             onNewCanvas = onNew,
+            onOpenWindow = onWindow,
             modifier = Modifier.fillMaxSize(),
         )
-        BoxWithConstraints(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp)) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { barBottom = it.boundsInParent().bottom }
+                .statusBarsPadding()
+                .padding(12.dp),
+        ) {
             val compact = maxWidth < 600.dp
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 // A small museum plaque with the title.

@@ -109,5 +109,5 @@ private fun EditorController.dab(x: Float, y: Float) {
 
     val r = Rect(left.toInt() - 1, top.toInt() - 1, (left + size).toInt() + 2, (top + size).toInt() + 2)
     s.bounds.union(r)
-    render(r)
+    renderSoon(r)
 }

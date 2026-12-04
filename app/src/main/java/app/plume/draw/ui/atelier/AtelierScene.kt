@@ -195,13 +195,24 @@ fun buildHerringbone(L: SceneLayout): FloorBoards {
     return FloorBoards(paths, tones)
 }
 
-/** Draws the whole still scene: room, garden view, furniture and the latest works on the wall. */
-fun DrawScope.drawAtelier(p: AtelierPalette, L: SceneLayout, floor: FloorBoards, works: List<ImageBitmap?>) {
+/**
+ * The scene is drawn in two still layers with the drifting petals or fireflies between
+ * them: the back (wall, light on the wall, the garden) and the front (doors and glass,
+ * floor, furniture). So whatever floats outside stays behind the door frames.
+ * Both layers are drawn once and kept, so the detail costs nothing while the screen is open.
+ */
+fun DrawScope.drawAtelierBack(p: AtelierPalette, L: SceneLayout) {
     drawWall(p, L)
+    drawWallLight(p, L)
     drawGardenView(p, L)
+}
+
+fun DrawScope.drawAtelierFront(p: AtelierPalette, L: SceneLayout, floor: FloorBoards, works: List<ImageBitmap?>) {
     drawDoors(p, L)
     drawFloor(p, L, floor)
+    drawFloorReflection(p, L)
     drawLight(p, L)
+    drawLightShaft(p, L)
     drawCurtains(p, L)
     drawRug(p, L)
     drawWallArt(p, L, works)
@@ -209,6 +220,151 @@ fun DrawScope.drawAtelier(p: AtelierPalette, L: SceneLayout, floor: FloorBoards,
     drawOlive(p, L)
     drawEasel(p, L)
     drawNightGlow(p, L)
+    drawVignette(p, L)
+}
+
+/** What a tap lands on. Only the shapes themselves count, not the space around them. */
+enum class SceneTarget { WALL, EASEL, WINDOW, NONE }
+
+fun SceneLayout.hit(o: Offset): SceneTarget {
+    if (o.y < 0f || o.y >= floorY) return if (onEasel(o)) SceneTarget.EASEL else SceneTarget.NONE
+    if (onEasel(o)) return SceneTarget.EASEL
+    // Furniture and the plant stand in front of the wall.
+    val objTop = console.top - unit * 0.15f
+    if (o.x in console.left..console.right && o.y >= objTop) return SceneTarget.NONE
+    val oh = oliveH
+    if (o.x in (oliveBase.x - oh * 0.24f)..(oliveBase.x + oh * 0.24f) && o.y >= oliveBase.y - oh * 0.95f) return SceneTarget.NONE
+    // Curtains and the door casing belong to neither the wall nor the window.
+    val case = unit * 0.022f
+    val reach = door.width * 0.22f
+    val panelW = reach + door.width * 0.07f
+    val rodL = door.left - case - reach
+    val rodR = door.right + case + reach
+    val rodY = door.top - case - unit * 0.025f - unit * 0.015f
+    val inCurtain = o.y >= rodY && (o.x in rodL..(rodL + panelW) || o.x in (rodR - panelW)..rodR)
+    if (inCurtain) return SceneTarget.NONE
+    if (insideOpening(o, 0f)) return SceneTarget.WINDOW
+    if (insideOpening(o, -case)) return SceneTarget.NONE
+    return SceneTarget.WALL
+}
+
+/** Inside the door opening, grown by -[inset] (a negative inset includes the casing). */
+private fun SceneLayout.insideOpening(o: Offset, inset: Float): Boolean {
+    val l = door.left + inset
+    val r = door.right - inset
+    val t = door.top + inset
+    if (o.x < l || o.x > r || o.y < t || o.y > door.bottom) return false
+    val rr = (r - l) / 2f
+    val cy = t + rr
+    if (o.y >= cy) return true
+    val dx = o.x - (l + r) / 2f
+    val dy = o.y - cy
+    return dx * dx + dy * dy <= rr * rr
+}
+
+/** On the easel itself: the canvas, the mast or a leg. */
+private fun SceneLayout.onEasel(o: Offset): Boolean {
+    val e = easel
+    val c = easelCanvas
+    val pad = e.width * 0.03f
+    if (o.x in (c.left - pad)..(c.right + pad) && o.y in (c.top - pad)..(c.bottom + pad * 2)) return true
+    val tol = e.width * 0.07f
+    val top = Offset(e.center.x, e.top)
+    return nearSegment(o, top, Offset(e.left + e.width * 0.04f, e.bottom), tol) ||
+        nearSegment(o, top, Offset(e.right - e.width * 0.04f, e.bottom), tol) ||
+        nearSegment(o, top, Offset(e.center.x, e.bottom), tol)
+}
+
+private fun nearSegment(p: Offset, a: Offset, b: Offset, tol: Float): Boolean {
+    val ab = b - a
+    val len2 = ab.x * ab.x + ab.y * ab.y
+    if (len2 <= 0f) return (p - a).getDistance() <= tol
+    val t = (((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / len2).coerceIn(0f, 1f)
+    return (p - (a + ab * t)).getDistance() <= tol
+}
+
+/** The ceiling band at the top, where the title and buttons sit (above the scene). */
+fun DrawScope.drawCeiling(p: AtelierPalette, w: Float, height: Float) {
+    if (height <= 0f) return
+    val ceil = lerp(p.wallTop, if (p.night) Color.Black else Color.White, if (p.night) 0.18f else 0.35f)
+    drawRect(Brush.verticalGradient(listOf(lerp(ceil, Color.Black, 0.08f), ceil), 0f, height), size = Size(w, height))
+    // Soft shadow where ceiling meets the crown.
+    drawRect(
+        Brush.verticalGradient(listOf(Color.Transparent, p.moldDark.copy(alpha = 0.35f)), height * 0.7f, height),
+        Offset(0f, height * 0.7f), Size(w, height * 0.3f),
+    )
+}
+
+// ---------------------------------------------------------------- Light
+
+/** An elliptical shadow that fades out at the edge (light, cheap, and soft like a real one). */
+internal fun DrawScope.softShadow(center: Offset, rx: Float, ry: Float, alpha: Float) {
+    if (rx <= 0f || ry <= 0f) return
+    withTransform({ scale(1f, ry / rx, center) }) {
+        drawCircle(
+            Brush.radialGradient(listOf(Color.Black.copy(alpha = alpha), Color.Black.copy(alpha = alpha * 0.45f), Color.Transparent), center, rx),
+            rx, center,
+        )
+    }
+}
+
+/** Day: warm sunlight spilling from the doors onto the wall. Night: the room falls off into shade. */
+private fun DrawScope.drawWallLight(p: AtelierPalette, L: SceneLayout) {
+    val d = L.door
+    if (!p.night) {
+        val c = Offset(d.right + d.width * 0.4f, d.center.y)
+        val r = L.unit * 0.75f
+        drawRect(
+            Brush.radialGradient(listOf(Color(0x2EFFE6B0), Color(0x10FFE6B0), Color.Transparent), c, r),
+            size = Size(L.w, L.floorY),
+        )
+    }
+    // Ambient falloff toward the far side and the top corners.
+    drawRect(
+        Brush.horizontalGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = if (p.night) 0.10f else 0.05f)),
+            d.right, L.w,
+        ),
+        size = Size(L.w, L.floorY),
+    )
+}
+
+/** A faint beam of daylight through the doors, toward the sunny patch on the floor. */
+private fun DrawScope.drawLightShaft(p: AtelierPalette, L: SceneLayout) {
+    if (p.night) return
+    val d = L.door
+    val glassTop = d.top + L.archR
+    val near = L.project(d.right - L.cx + d.height * 0.45f, L.focal - d.height * 0.55f)
+    val nearL = L.project(d.left - L.cx + d.height * 0.45f, L.focal - d.height * 0.55f)
+    val path = polyOf(listOf(Offset(d.left, glassTop), Offset(d.right, glassTop), near, nearL))
+    drawPath(
+        path,
+        Brush.linearGradient(listOf(Color(0x1CFFF1CF), Color(0x08FFF1CF), Color.Transparent), Offset(d.center.x, glassTop), near),
+    )
+}
+
+/** Polished parquet reflects the bright doors a little. */
+private fun DrawScope.drawFloorReflection(p: AtelierPalette, L: SceneLayout) {
+    val d = L.door
+    val len = (L.h - L.floorY) * 0.45f
+    val glow = if (p.night) p.skyBottom.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.16f)
+    drawRect(
+        Brush.verticalGradient(listOf(glow, Color.Transparent), L.floorY, L.floorY + len),
+        Offset(d.left + d.width * 0.05f, L.floorY), Size(d.width * 0.9f, len),
+    )
+}
+
+/** Gentle darkening at the edges, like a photograph of a room. */
+private fun DrawScope.drawVignette(p: AtelierPalette, L: SceneLayout) {
+    val c = Offset(L.w * 0.5f, L.h * 0.45f)
+    val r = maxOf(L.w, L.h) * 0.85f
+    drawRect(
+        Brush.radialGradient(
+            listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (p.night) 0.30f else 0.14f)),
+            c, r,
+        ),
+        size = Size(L.w, L.h),
+    )
 }
 
 // ---------------------------------------------------------------- Room
@@ -471,7 +627,7 @@ private fun DrawScope.drawGardenView(p: AtelierPalette, L: SceneLayout) {
     }
 }
 
-private fun DrawScope.drawGardenTree(p: AtelierPalette, base: Offset, height: Float) {
+internal fun DrawScope.drawGardenTree(p: AtelierPalette, base: Offset, height: Float) {
     val trunkW = height * 0.05f
     drawLine(p.branch, base, Offset(base.x + height * 0.02f, base.y - height * 0.55f), trunkW, StrokeCap.Round)
     if (p.bareTrees) {
@@ -585,6 +741,11 @@ private fun DrawScope.drawWallArt(p: AtelierPalette, L: SceneLayout, works: List
         // Gilded frame.
         drawRect(Brush.linearGradient(listOf(p.frame, p.frameDark, p.frame, p.frameDark), r.topLeft, r.bottomRight), r.topLeft, r.size)
         drawRect(p.frameDark, Offset(r.left + fw * 0.45f, r.top + fw * 0.45f), Size(r.width - fw * 0.9f, r.height - fw * 0.9f), style = Stroke(max(1f, fw * 0.12f)))
+        // Lit from the doors on the left: bright top-left edges, darker bottom-right ones.
+        drawLine(Color.White.copy(alpha = 0.35f), r.topLeft, Offset(r.right, r.top), max(1f, fw * 0.18f))
+        drawLine(Color.White.copy(alpha = 0.35f), r.topLeft, Offset(r.left, r.bottom), max(1f, fw * 0.18f))
+        drawLine(Color.Black.copy(alpha = 0.25f), Offset(r.left, r.bottom), r.bottomRight, max(1f, fw * 0.18f))
+        drawLine(Color.Black.copy(alpha = 0.25f), Offset(r.right, r.top), r.bottomRight, max(1f, fw * 0.18f))
         // Mat and the artwork.
         val mat = Rect(r.left + fw, r.top + fw, r.right - fw, r.bottom - fw)
         drawRect(p.mat, mat.topLeft, mat.size)
@@ -620,10 +781,10 @@ private fun DrawScope.drawWallArt(p: AtelierPalette, L: SceneLayout, works: List
     val barW = main.width * 0.55f
     val armY = main.top - main.height * 0.10f
     val glow = if (p.lampOn) Color(0x66FFD596) else Color(0x22FFF2D6)
-    drawRect(
-        Brush.radialGradient(listOf(glow, Color.Transparent), Offset(main.center.x, armY), main.height * 0.75f),
-        Offset(main.left - main.width * 0.3f, armY), Size(main.width * 1.6f, main.height * 0.9f),
-    )
+    // A round pool of light (a circle, so it never ends in a hard edge).
+    val glowR = main.height * 0.8f
+    val glowC = Offset(main.center.x, armY + glowR * 0.25f)
+    drawCircle(Brush.radialGradient(listOf(glow, glow.copy(alpha = glow.alpha * 0.4f), Color.Transparent), glowC, glowR), glowR, glowC)
     drawLine(p.brassDark, Offset(main.center.x, main.top - main.height * 0.02f), Offset(main.center.x, armY), main.width * 0.025f)
     drawRoundRect(p.brass, Offset(main.center.x - barW / 2f, armY - main.height * 0.018f), Size(barW, main.height * 0.04f), CornerRadius(main.height * 0.02f))
     drawRect(p.brassDark, Offset(main.center.x - barW / 2f, armY + main.height * 0.012f), Size(barW, main.height * 0.008f))
@@ -636,7 +797,13 @@ private fun DrawScope.drawConsole(p: AtelierPalette, L: SceneLayout) {
     val apron = L.unit * 0.035f
     val legW = L.unit * 0.014f
     // Shadow on the floor.
-    drawOval(Color.Black.copy(alpha = 0.18f), Offset(c.left, c.bottom - L.unit * 0.01f), Size(c.width, L.unit * 0.03f))
+    val castX = if (p.night) 0f else L.unit * 0.04f
+    softShadow(Offset(c.center.x + castX, c.bottom), c.width * 0.6f, L.unit * 0.03f, 0.30f)
+    // Contact shadow on the wall behind the table top.
+    drawRect(
+        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent), c.top, c.top + L.unit * 0.08f),
+        Offset(c.left + castX * 0.5f, c.top), Size(c.width, L.unit * 0.08f),
+    )
     // Back legs, then apron and front legs (tapered, with brass sabots).
     for (x in listOf(c.left + c.width * 0.08f, c.right - c.width * 0.08f - legW)) {
         drawRect(p.woodDark, Offset(x, top + slab), Size(legW * 0.8f, c.bottom - top - slab - L.unit * 0.01f))
@@ -720,7 +887,7 @@ private fun DrawScope.drawOlive(p: AtelierPalette, L: SceneLayout) {
     val h = L.oliveH
     val potH = h * 0.26f
     val potW = h * 0.24f
-    drawOval(Color.Black.copy(alpha = 0.2f), Offset(b.x - potW * 0.6f, b.y - potH * 0.06f), Size(potW * 1.2f, potH * 0.14f))
+    softShadow(Offset(b.x + (if (p.night) 0f else potW * 0.35f), b.y), potW * 0.85f, potH * 0.12f, 0.34f)
     // Trunk.
     val trunkTop = b.y - potH - h * 0.45f
     val tw = h * 0.025f
@@ -768,7 +935,7 @@ private fun DrawScope.drawEasel(p: AtelierPalette, L: SceneLayout) {
     val c = L.easelCanvas
     val s = e.width * 0.04f
     val top = Offset(e.center.x, e.top)
-    drawOval(Color.Black.copy(alpha = 0.18f), Offset(e.left, e.bottom - e.height * 0.025f), Size(e.width, e.height * 0.05f))
+    softShadow(Offset(e.center.x + (if (p.night) 0f else e.width * 0.25f), e.bottom), e.width * 0.65f, e.height * 0.035f, 0.30f)
     // Back leg first, then the two front legs spreading from the head.
     drawLine(p.woodDark, Offset(top.x, top.y + e.height * 0.05f), Offset(e.center.x + e.width * 0.05f, e.bottom - e.height * 0.05f), s * 0.8f, StrokeCap.Round)
     drawLine(p.wood, Offset(top.x - s * 0.3f, top.y + s), Offset(e.left + e.width * 0.04f, e.bottom), s, StrokeCap.Round)
@@ -782,6 +949,10 @@ private fun DrawScope.drawEasel(p: AtelierPalette, L: SceneLayout) {
     drawRect(Color.Black.copy(alpha = 0.16f), Offset(c.left + edge, c.top + edge), c.size)
     drawRect(lerp(p.canvas, Color.Black, 0.12f), Offset(c.right, c.top + edge * 0.4f), Size(edge, c.height - edge * 0.4f))
     drawRect(p.canvas, c.topLeft, c.size)
+    drawRect(
+        Brush.linearGradient(listOf(Color.White.copy(alpha = if (p.night) 0f else 0.25f), Color.Black.copy(alpha = 0.07f)), c.topLeft, c.bottomRight),
+        c.topLeft, c.size,
+    )
     drawRect(p.moldDark.copy(alpha = 0.35f), c.topLeft, c.size, style = Stroke(max(1f, edge * 0.15f)))
     // The mast in front, a clamp holding the top edge, and the ledge with a few brushes.
     drawLine(lerp(p.wood, Color.White, 0.08f), Offset(top.x, top.y - s * 0.5f), Offset(top.x, c.top), s * 1.1f, StrokeCap.Round)
@@ -845,9 +1016,6 @@ fun DrawScope.drawDrift(p: AtelierPalette, L: SceneLayout, t: Float) {
         }
     }
 }
-
-/** True when a point is on the wall (not on the floor). */
-fun SceneLayout.isWall(o: Offset) = o.y < floorY
 
 /** The gallery wall: the same ivory boiserie, in tall panels, washed by soft light from above. */
 fun DrawScope.drawGalleryWall(p: AtelierPalette) {

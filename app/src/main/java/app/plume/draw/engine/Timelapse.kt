@@ -21,6 +21,7 @@ import java.io.File
  */
 object Timelapse {
     private const val MAX_SIDE = 1280
+    const val FRAME_SIDE = MAX_SIDE
     private const val FPS = 30
 
     fun dir(context: Context, id: String) = File(context.filesDir, "timelapse/$id")
@@ -39,7 +40,9 @@ object Timelapse {
         val frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(frame)
         c.drawColor(Color.WHITE)
-        c.drawBitmap(Bitmap.createScaledBitmap(composite, w, h, true), 0f, 0f, null)
+        val scaled = if (composite.width == w && composite.height == h) composite else Bitmap.createScaledBitmap(composite, w, h, true)
+        c.drawBitmap(scaled, 0f, 0f, null)
+        if (scaled !== composite) scaled.recycle()
         File(d, "f_%06d.jpg".format(n)).outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 82, it) }
         frame.recycle()
     }

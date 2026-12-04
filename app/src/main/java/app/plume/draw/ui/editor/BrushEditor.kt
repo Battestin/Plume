@@ -22,7 +22,7 @@ import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.LineWeight
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import app.plume.draw.ui.hints.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton

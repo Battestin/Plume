@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Shader
+import android.graphics.BlendMode
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import app.plume.draw.R
@@ -27,7 +28,8 @@ enum class SizeUnit(val labelRes: Int, val perInch: Float) {
 
 enum class PaperType(val labelRes: Int) {
     WHITE(R.string.paper_white), TRANSPARENT(R.string.paper_transparent), COLOR(R.string.paper_color),
-    KRAFT(R.string.paper_kraft), WATERCOLOR(R.string.paper_watercolor),
+    // WATERCOLOR keeps its old name for saved sizes; it is now the warm cream paper color.
+    KRAFT(R.string.paper_kraft), WATERCOLOR(R.string.paper_cream),
 }
 
 /** Printed-paper guides, kept on their own locked layer so they can be hidden before export. */
@@ -53,6 +55,9 @@ data class CanvasSpec(
     val startLayers: StartLayers = StartLayers.ONE,
     val customLayerCount: Int = 3,
     val timelapse: Boolean = true,
+    val texture: PaperTexture = PaperTexture.NONE,
+    /** Also lay the texture over everything drawn (on its own top layer), like real grainy paper. */
+    val textureOver: Boolean = false,
 )
 
 /** Translated names for the layers a new canvas starts with. */
@@ -64,6 +69,7 @@ data class StartNames(
     val sketch: String,
     val ink: String,
     val color: String,
+    val texture: String,
 )
 
 object CanvasFactory {
@@ -72,6 +78,7 @@ object CanvasFactory {
     /** [photo], when given, goes on its own layer above the paper, centered and fitted. */
     fun build(spec: CanvasSpec, names: StartNames, photo: Bitmap? = null): Document {
         val doc = Document(spec.width.coerceIn(16, MAX_SIDE), spec.height.coerceIn(16, MAX_SIDE), spec.wideColor)
+        val topLayers = mutableListOf<Layer>()
         doc.recordTimelapse = spec.timelapse
 
         val paper = doc.createLayer(names.paper)
@@ -98,6 +105,17 @@ object CanvasFactory {
             doc.layers.add(layer)
         }
 
+        // Texture over the drawing goes on top: multiply, half strength, locked.
+        val tile = if (spec.textureOver) PaperTextures.tile(spec.texture) else null
+        if (tile != null) {
+            val over = doc.createLayer(names.texture)
+            Canvas(over.bitmap).drawRect(0f, 0f, doc.width.toFloat(), doc.height.toFloat(), textured(tile, doc.width, doc.height, null))
+            over.blendMode = LayerBlendMode.MULTIPLY
+            over.opacity = 0.5f
+            over.locked = true
+            topLayers.add(over)
+        }
+
         when (spec.startLayers) {
             StartLayers.ONE -> doc.layers.add(doc.createLayer(names.layerN(1)))
             StartLayers.SKETCH_INK_COLOR -> {
@@ -109,6 +127,7 @@ object CanvasFactory {
             StartLayers.CUSTOM -> for (i in 1..spec.customLayerCount.coerceIn(1, 8)) doc.layers.add(doc.createLayer(names.layerN(i)))
         }
         doc.activeLayerId = doc.layers.last().id
+        doc.layers.addAll(topLayers)
         return doc
     }
 
@@ -117,49 +136,26 @@ object CanvasFactory {
             PaperType.WHITE -> c.drawColor(Color.WHITE)
             PaperType.TRANSPARENT -> Unit
             PaperType.COLOR -> c.drawColor(spec.paperColor or 0xFF000000.toInt())
-            PaperType.KRAFT -> {
-                c.drawColor(Color.rgb(201, 165, 124))
-                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = tile(kraftTile()) })
-            }
-            PaperType.WATERCOLOR -> {
-                c.drawColor(Color.rgb(248, 244, 235))
-                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG).apply { shader = tile(coldPressTile()) })
+            PaperType.KRAFT -> c.drawColor(Color.rgb(214, 180, 127))
+            PaperType.WATERCOLOR -> c.drawColor(Color.rgb(246, 241, 230))
+        }
+        // The texture darkens the paper color a little where the surface dips (multiply).
+        if (spec.paper != PaperType.TRANSPARENT) {
+            PaperTextures.tile(spec.texture)?.let { tile ->
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), textured(tile, w, h, BlendMode.MULTIPLY))
             }
         }
     }
 
-    private fun tile(b: Bitmap) = BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-
-    /** Kraft paper: short darker and lighter fibers. */
-    private fun kraftTile(): Bitmap {
-        val s = 256
-        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        val r = Random(11)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1f }
-        repeat(900) {
-            val x = r.nextFloat() * s
-            val y = r.nextFloat() * s
-            val len = 2f + r.nextFloat() * 7f
-            val dark = r.nextBoolean()
-            p.color = if (dark) Color.argb(28 + r.nextInt(30), 90, 60, 30) else Color.argb(22 + r.nextInt(26), 255, 236, 205)
-            c.drawLine(x, y, x + len * (r.nextFloat() - 0.5f), y + len * (r.nextFloat() - 0.5f), p)
+    /** A paint that repeats [tile], scaled so the grain looks similar on small and large canvases. */
+    private fun textured(tile: Bitmap, w: Int, h: Int, mode: BlendMode?): Paint {
+        val s = maxOf(1f, minOf(w, h) / 1600f)
+        return Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+                setLocalMatrix(android.graphics.Matrix().apply { setScale(s, s) })
+            }
+            if (mode != null) blendMode = mode
         }
-        return b
-    }
-
-    /** Cold-press watercolor paper: soft, uneven bumps. */
-    private fun coldPressTile(): Bitmap {
-        val small = 48
-        val r = Random(5)
-        val px = IntArray(small * small) {
-            val v = r.nextInt(0, 34)
-            if (r.nextBoolean()) Color.argb(v, 120, 110, 95) else Color.argb(v, 255, 255, 255)
-        }
-        val tiny = Bitmap.createBitmap(px, small, small, Bitmap.Config.ARGB_8888)
-        val out = Bitmap.createScaledBitmap(tiny, 256, 256, true)
-        tiny.recycle()
-        return out
     }
 
     private fun drawLines(c: Canvas, w: Int, h: Int, spec: CanvasSpec) {
@@ -242,6 +238,7 @@ object CanvasPresetStore {
         put("unit", s.unit.name); put("dpi", s.dpi); put("paper", s.paper.name); put("paperColor", s.paperColor)
         put("lines", s.lines.name); put("wideColor", s.wideColor); put("startLayers", s.startLayers.name)
         put("customLayerCount", s.customLayerCount); put("timelapse", s.timelapse)
+        put("texture", s.texture.name); put("textureOver", s.textureOver)
     }
 
     private fun fromJson(o: JSONObject) = CanvasSpec(
@@ -257,5 +254,7 @@ object CanvasPresetStore {
         startLayers = runCatching { StartLayers.valueOf(o.optString("startLayers")) }.getOrDefault(StartLayers.ONE),
         customLayerCount = o.optInt("customLayerCount", 3).coerceIn(1, 8),
         timelapse = o.optBoolean("timelapse", true),
+        texture = runCatching { PaperTexture.valueOf(o.optString("texture")) }.getOrDefault(PaperTexture.NONE),
+        textureOver = o.optBoolean("textureOver", false),
     )
 }
