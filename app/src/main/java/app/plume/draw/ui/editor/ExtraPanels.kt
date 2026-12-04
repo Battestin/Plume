@@ -1,5 +1,6 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -114,47 +115,54 @@ fun CanvasPanel(
 
     PanelSurface(title = stringResource(R.string.canvas_and_export), onClose = { c.panel = Panel.NONE }, modifier = modifier) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
-            SectionLabel(stringResource(R.string.export))
-            SegmentedChoice(ProjectIO.ImageFormat.entries, format, { it.name }, { format = it })
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { onExport(format) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.SaveAlt, contentDescription = null); Text("  " + stringResource(R.string.save_to_gallery))
+            GroupCard(stringResource(R.string.export), Icons.Outlined.SaveAlt) {
+                SegmentedChoice(ProjectIO.ImageFormat.entries, format, { it.name }, { format = it })
+                if (rememberSignature() != null) {
+                    OptionRow(
+                        Icons.Outlined.Draw, stringResource(R.string.sign_image), stringResource(R.string.sign_image_desc),
+                        AppSettings.signOnExport, { AppSettings.updateSignOnExport(it) },
+                    )
                 }
-                OutlinedButton(onClick = { onShare(format) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.Share, contentDescription = null); Text("  " + stringResource(R.string.share_to_social))
-                }
-            }
-
-            SectionLabel(stringResource(R.string.timelapse))
-            OptionRow(
-                Icons.Outlined.Movie, stringResource(R.string.record_timelapse), stringResource(R.string.record_timelapse_desc, frameCount),
-                c.recordTimelapse, { c.updateRecordTimelapse(it) },
-            )
-            if (videoProgress != null) {
-                Text(stringResource(R.string.making_video, (videoProgress * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
-                LinearProgressIndicator(progress = { videoProgress }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
-            } else {
-                OutlinedButton(onClick = onExportVideo, enabled = frameCount > 1, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.export_video))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = { onExport(format) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.SaveAlt, contentDescription = null); Text("  " + stringResource(R.string.save_to_gallery))
+                    }
+                    OutlinedButton(onClick = { onShare(format) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.Share, contentDescription = null); Text("  " + stringResource(R.string.share_to_social))
+                    }
                 }
             }
-
-            SectionLabel(stringResource(R.string.canvas))
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ActionTile(Icons.Outlined.Flip, stringResource(R.string.flip_h_short), { c.flipCanvas(true) })
-                ActionTile(Icons.Outlined.Flip, stringResource(R.string.flip_v_short), { c.flipCanvas(false) }, iconRotation = 90f)
-                ActionTile(Icons.Outlined.RotateLeft, stringResource(R.string.rotate_left), { confirm = CanvasChange.Rotate(false) })
-                ActionTile(Icons.Outlined.RotateRight, stringResource(R.string.rotate_right), { confirm = CanvasChange.Rotate(true) })
-                ActionTile(Icons.Outlined.PhotoSizeSelectLarge, stringResource(R.string.resize_image), { sizeDialog = "resize" })
-                ActionTile(Icons.Outlined.OpenInFull, stringResource(R.string.canvas_size), { sizeDialog = "canvas" })
-                ActionTile(Icons.Outlined.Crop, stringResource(R.string.crop_to_selection), { confirm = CanvasChange.CropToSelection }, enabled = c.selection != null)
+            GroupCard(stringResource(R.string.timelapse), Icons.Outlined.Movie) {
+                OptionRow(
+                    Icons.Outlined.Movie, stringResource(R.string.record_timelapse), stringResource(R.string.record_timelapse_desc, frameCount),
+                    c.recordTimelapse, { c.updateRecordTimelapse(it) },
+                )
+                if (videoProgress != null) {
+                    Text(stringResource(R.string.making_video, (videoProgress * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(progress = { videoProgress }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                } else {
+                    OutlinedButton(onClick = onExportVideo, enabled = frameCount > 1, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.export_video))
+                    }
+                }
             }
-            Text(
-                stringResource(R.string.canvas_size_now, c.doc.width, c.doc.height),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            GroupCard(stringResource(R.string.canvas), Icons.Outlined.PhotoSizeSelectLarge) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ActionTile(Icons.Outlined.Flip, stringResource(R.string.flip_h_short), { c.flipCanvas(true) })
+                    ActionTile(Icons.Outlined.Flip, stringResource(R.string.flip_v_short), { c.flipCanvas(false) }, iconRotation = 90f)
+                    ActionTile(Icons.Outlined.RotateLeft, stringResource(R.string.rotate_left), { confirm = CanvasChange.Rotate(false) })
+                    ActionTile(Icons.Outlined.RotateRight, stringResource(R.string.rotate_right), { confirm = CanvasChange.Rotate(true) })
+                    ActionTile(Icons.Outlined.PhotoSizeSelectLarge, stringResource(R.string.resize_image), { sizeDialog = "resize" })
+                    ActionTile(Icons.Outlined.OpenInFull, stringResource(R.string.canvas_size), { sizeDialog = "canvas" })
+                    ActionTile(Icons.Outlined.Crop, stringResource(R.string.crop_to_selection), { confirm = CanvasChange.CropToSelection }, enabled = c.selection != null)
+                }
+                Text(
+                    stringResource(R.string.canvas_size_now, c.doc.width, c.doc.height),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
     }
 

@@ -1,4 +1,4 @@
-# Plume — drawing app for Android (v0.6.0)
+# Plume — drawing app for Android (v0.7.0)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 
@@ -27,6 +27,7 @@ This code has not been compiled yet. If the first build shows errors, copy the m
 | Layers | Add, duplicate, delete, merge down, clear, rename, reorder; 17 blend modes; opacity; hide/show; lock; lock transparency; clipping to the layer below; folders; drag to reorder; masks (brush hides, eraser reveals); select several layers to delete, hide, show or move at once |
 | Color | Square or hue-ring triangle picker (switch inside the Color panel or in Settings), saturation/brightness square, hue/saturation/brightness sliders, hex input, primary and secondary color with swap, recent colors, palette, eyedropper |
 | Fill | Flood fill with tolerance, current layer or all layers, edge cover; fill or erase a selection |
+| Signature | Your signature, drawn in the app on a transparent pad or chosen as a PNG (a photo on paper is made transparent), placed freely on saved and shared images |
 | Gradient | Linear, fade out (color to transparent) or two colors, drawn by dragging; stays inside the selection |
 | Selection | Lasso (exact outline with a live preview), magic wand (tolerance, sample all layers), new/add/subtract, select all, invert, deselect |
 | Transform | Free (move, scale, rotate), Perspective (drag each corner) and Mesh (bend with a 5×5 grid of points); flip horizontal/vertical, rotate 90°, apply or cancel; works on the selection or the whole layer |

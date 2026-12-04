@@ -160,9 +160,16 @@ class StudioLayout(val w: Float, val h: Float, val top: Float) {
 
     /** Where the discreet labels sit. */
     fun labelFor(t: StudioTarget, canvas: Rect): Offset = when (t) {
-        StudioTarget.TABLE -> mix(paper[0], paper[2], 0.5f)
-        StudioTarget.BRUSHES -> mix(shelfArea[0], shelfArea[2], 0.55f)
-        StudioTarget.EASEL -> Offset(canvas.center.x, canvas.top - scale(easelZ) * 0.3f)
+        // A paper tag tucked under the near edge of the sheet, off to the right.
+        StudioTarget.TABLE -> mix(paper[3], paper[2], 0.8f) + Offset(0f, scaleAt(0f) * 0.03f)
+        // A brass label on the front edge of the lowest shelf.
+        StudioTarget.BRUSHES -> {
+            val z = ((rightX - 0.3f) * k / (w * 0.86f - vx)).coerceIn(wallZ * 0.5f, wallZ - 0.3f)
+            p(rightX - 0.3f, 0.24f + 0.03f, z)
+        }
+        // A small plaque on the easel's tray, just under the canvas.
+        StudioTarget.EASEL -> Offset(canvas.center.x, p(easelXw, 0.38f, easelZ).y + scale(easelZ) * 0.07f)
+        // Burned into the front of the crate.
         StudioTarget.CRATE -> Offset(crate.center.x, crate.center.y + crate.height * 0.15f)
         else -> Offset.Zero
     }
@@ -630,16 +637,30 @@ private fun DrawScope.drawTools(p: AtelierPalette, L: StudioLayout) {
         drawRoundRect(glass.copy(alpha = 0.75f), Offset(base.x - jw / 2f, base.y - jh), Size(jw, jh), CornerRadius(sc * 0.02f))
         drawRect(Color.White.copy(alpha = 0.35f), Offset(base.x - jw * 0.32f, base.y - jh * 0.9f), Size(jw * 0.1f, jh * 0.75f))
     }
-    val tube = Color(0xFFDDD8CF)
+    // Paint tubes lying down: a flat crimped end, a rounded metal body with a colored label, a cap.
+    val metal = Color(0xFFE3DED4)
+    val metalShade = Color(0xFFB9B3A8)
     val cap = Color(0xFF2A2A2A)
-    for ((k, pos) in listOf(0.80f to 0.08f, 0.86f to 0.06f, 0.92f to 0.09f).withIndex()) {
+    for ((k, pos) in listOf(0.81f to 0.07f, 0.87f to 0.05f, 0.93f to 0.08f).withIndex()) {
         val (xf, d0) = pos
-        val a = L.at(xf - 0.035f, d0)
-        val b = L.at(xf + 0.035f, d0 + 0.03f)
+        val a = L.at(xf - 0.04f, d0)
+        val b = L.at(xf + 0.035f, d0 + 0.035f)
         val sc = L.scaleAt(d0)
-        drawLine(tube, a, b, sc * 0.045f)
-        drawLine(paint(k * 5 + 1), mix(a, b, 0.2f), mix(a, b, 0.75f), sc * 0.047f)
-        drawLine(cap, b, mix(b, a, -0.12f), sc * 0.03f)
+        contactShadow(L, xf, d0 + 0.02f, 0.06f, 0.012f, 0.22f)
+        val dv = b - a
+        val ln = dv.getDistance().takeIf { it > 0f } ?: 1f
+        val dir = dv / ln
+        val nrm = Offset(-dir.y, dir.x)
+        val w = sc * 0.024f
+        val crimp = a + dir * (ln * 0.08f)
+        val neck = a + dir * (ln * 0.86f)
+        drawPath(polygon(a - nrm * (w * 1.05f), a + nrm * (w * 1.05f), crimp + nrm * (w * 1.0f), crimp - nrm * (w * 1.0f)), metalShade)
+        drawPath(polygon(crimp - nrm * w, crimp + nrm * w, neck + nrm * (w * 0.85f), neck - nrm * (w * 0.85f)), metal)
+        val l0 = a + dir * (ln * 0.25f)
+        val l1 = a + dir * (ln * 0.70f)
+        drawPath(polygon(l0 - nrm * (w * 0.98f), l0 + nrm * (w * 0.98f), l1 + nrm * (w * 0.9f), l1 - nrm * (w * 0.9f)), paint(k * 5 + 1))
+        drawLine(Color.White.copy(alpha = 0.45f), crimp - nrm * (w * 0.45f), neck - nrm * (w * 0.4f), max(1f, w * 0.18f))
+        drawPath(polygon(neck - nrm * (w * 0.55f), neck + nrm * (w * 0.55f), b + nrm * (w * 0.55f), b - nrm * (w * 0.55f)), cap)
     }
 }
 
@@ -659,27 +680,66 @@ private fun DrawScope.drawMug(L: StudioLayout) {
     drawOval(Color(0xFF5B3A26), Offset(base.x - mw * 0.45f, base.y - mh - sc * 0.015f), Size(mw * 0.9f, sc * 0.03f))
 }
 
-/** A sheet of paper in front of you, a light sketch on it and a pencil beside it: a new canvas. */
+/**
+ * In front of you: a cutting mat, a fresh sheet of paper taped to it at the corners (a new
+ * canvas) and a pencil beside it.
+ */
 private fun DrawScope.drawPaper(L: StudioLayout) {
-    val under = listOf(L.at(0.478f - 0.15f, 0.30f + 0.24f), L.at(0.478f + 0.15f, 0.30f + 0.24f + 0.03f), L.at(0.478f + 0.15f, 0.30f - 0.24f + 0.03f), L.at(0.478f - 0.15f, 0.30f - 0.24f))
-    val off = L.scale(2f) * 0.008f
-    drawPath(polygon(under.map { Offset(it.x + off * 0.3f, it.y + off) }), Color.Black.copy(alpha = 0.10f))
-    drawPath(polygon(under), Color(0xFFEFE9DE))
-    val top = L.paper
-    drawPath(polygon(top), Color(0xFFFFFDF8))
-    val c = mix(top[0], top[2], 0.5f)
-    val sc = L.scale(2f)
-    val pencil = Color(0xFF7A746B).copy(alpha = 0.45f)
-    for (k in 0 until 5) {
-        val ang = -0.8f + k * 0.4f
-        drawLine(pencil, Offset(c.x, c.y + sc * 0.08f), Offset(c.x + sin(ang) * sc * 0.18f, c.y - sc * 0.12f), max(1f, sc * 0.004f))
+    // A self-healing cutting mat with its fine grid.
+    val mat = listOf(L.at(0.25f, 0.64f), L.at(0.70f, 0.64f), L.at(0.70f, 0.0f), L.at(0.25f, 0.0f))
+    val matCol = Color(0xFF2F4A44)
+    val sc0 = L.scaleAt(0.3f)
+    contactShadow(L, 0.475f, 0.32f, 0.5f, 0.06f, 0.18f)
+    drawPath(polygon(mat), Brush.verticalGradient(listOf(lerp(matCol, Color.Black, 0.12f), matCol), mat[0].y, mat[3].y))
+    val gridLine = Color(0xFFB9D3C6).copy(alpha = 0.22f)
+    val thin = max(1f, sc0 * 0.0025f)
+    for (k in 1 until 12) {
+        val t = k / 12f
+        drawLine(gridLine, mix(mat[0], mat[1], t), mix(mat[3], mat[2], t), thin)
+        drawLine(gridLine, mix(mat[0], mat[3], t), mix(mat[1], mat[2], t), thin)
     }
-    val a = L.at(0.70f, 0.10f)
-    val b = L.at(0.74f, 0.34f)
-    contactShadow(L, 0.72f, 0.22f, 0.12f, 0.02f, 0.2f)
-    val ps = L.scale(1.3f)
-    drawLine(Color(0xFFF2C14E), a, b, ps * 0.022f)
-    drawLine(Color(0xFF3A322A), b, mix(b, a, -0.06f), ps * 0.01f)
+    drawPath(polygon(mat), Color(0xFFB9D3C6).copy(alpha = 0.35f), style = Stroke(thin * 1.5f))
+    // The sheet, a little brighter toward you, with a soft shadow on the mat.
+    val top = L.paper
+    val off = Offset(L.scale(2f) * 0.004f, L.scale(2f) * 0.006f)
+    drawPath(polygon(top.map { it + off }), Color.Black.copy(alpha = 0.22f))
+    drawPath(polygon(top), Brush.verticalGradient(listOf(Color(0xFFF4EFE6), Color(0xFFFFFDF8)), top[0].y, top[3].y))
+    // Masking tape across each corner.
+    val tape = Color(0xFFE9DDBF).copy(alpha = 0.88f)
+    val centre = mix(top[0], top[2], 0.5f)
+    for (corner in top) {
+        val d = centre - corner
+        val len = d.getDistance().takeIf { it > 0f } ?: 1f
+        val dir = d / len
+        val nrm = Offset(-dir.y, dir.x)
+        val l = len * 0.16f
+        val wd = l * 0.42f
+        val cpt = corner + dir * (l * 0.12f)
+        drawPath(polygon(cpt - nrm * l + dir * (wd * 0.5f), cpt + nrm * l + dir * (wd * 0.5f), cpt + nrm * l - dir * (wd * 0.5f), cpt - nrm * l - dir * (wd * 0.5f)), tape)
+    }
+    // A pencil lying to the right of the sheet: eraser, ferrule, yellow body, sharpened tip.
+    val a = L.at(0.735f, 0.08f)
+    val b = L.at(0.775f, 0.40f)
+    contactShadow(L, 0.755f, 0.24f, 0.10f, 0.018f, 0.25f)
+    val ps = L.scaleAt(0.24f)
+    val w = ps * 0.020f
+    val dv = b - a
+    val ln = dv.getDistance().takeIf { it > 0f } ?: 1f
+    val dir = dv / ln
+    val nrm = Offset(-dir.y, dir.x)
+    val eraserEnd = a + dir * (ln * 0.06f)
+    val ferruleEnd = a + dir * (ln * 0.11f)
+    val bodyEnd = a + dir * (ln * 0.86f)
+    fun band(p0: Offset, p1: Offset, half0: Float, half1: Float, col: Color) =
+        drawPath(polygon(p0 - nrm * half0, p0 + nrm * half0, p1 + nrm * half1, p1 - nrm * half1), col)
+    band(a, eraserEnd, w * 0.48f, w * 0.48f, Color(0xFFE59A9A))
+    band(eraserEnd, ferruleEnd, w * 0.52f, w * 0.52f, Color(0xFFB8B4AA))
+    band(ferruleEnd, bodyEnd, w * 0.5f, w * 0.5f, Color(0xFFF0B93A))
+    // One darker face of the hexagonal body.
+    drawLine(Color(0xFFD99A1E), ferruleEnd + nrm * (w * 0.28f), bodyEnd + nrm * (w * 0.28f), w * 0.3f)
+    drawPath(polygon(bodyEnd - nrm * (w * 0.5f), bodyEnd + nrm * (w * 0.5f), b), Color(0xFFE8CFA6))
+    val lead = bodyEnd + dir * ((b - bodyEnd).getDistance() * 0.62f)
+    drawPath(polygon(lead - nrm * (w * 0.19f), lead + nrm * (w * 0.19f), b), Color(0xFF3A3632))
 }
 
 /** At night: a string of lights along the roof beam and a desk lamp at the far edge of the table. */

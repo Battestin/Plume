@@ -11,13 +11,24 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 ## Publish
 
 1. **Releases › Draft a new release**.
-2. **Choose a tag**: type the new tag (for example `v0.6.0`) and pick **Create new tag on publish**.
+2. **Choose a tag**: type the new tag (for example `v0.7.0`) and pick **Create new tag on publish**.
 3. **Target**: `main` (or the exact commit for an older version).
-4. **Release title**: `Plume v0.6.0`.
+4. **Release title**: `Plume v0.7.0`.
 5. Paste the notes, then **Publish release**.
-6. Wait about 5–10 minutes: `plume-v0.6.0.apk` appears under **Assets**.
+6. Wait about 5–10 minutes: `plume-v0.7.0.apk` appears under **Assets**.
 
 ## Release notes
+
+### v0.7.0
+
+**New**
+- Signature: sign right in the app on a small pad (pen pressure, ink color, thickness; the background stays transparent), or choose a PNG of it (a photo on paper works too: the paper turns transparent). When you save or share an image, you can place it anywhere on the artwork, drag it, pinch or use the slider to size it, or send it to a corner.
+
+**Changed**
+- The labels on the home screens are now part of the room: a brass plaque, a paper tag, letters burned into the crate. They sit on the thing they name and never over an artwork.
+- More photographic home screens: a fine grain over the room, and in the glass studio the garden is softly out of focus. Both are drawn once, so drawing stays as fast as before.
+- Menus are organized into cards by topic, like the new canvas screen: Settings, Canvas and export, Assist, brush settings and Share.
+- The glass studio's table: a cutting mat with a fresh sheet taped at the corners, a real pencil and paint tubes.
 
 ### v0.6.0
 

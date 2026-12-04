@@ -618,7 +618,7 @@ private fun FormCard(
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     Surface(
-        color = scheme.surfaceContainerLow,
+        color = scheme.surfaceContainerHigh,
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     ) {

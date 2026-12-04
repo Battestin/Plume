@@ -2,6 +2,29 @@ package app.plume.draw.ui.atelier
 
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.geometry.Size
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import app.plume.draw.engine.PaperTextures
+import app.plume.draw.engine.PaperTexture
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
@@ -141,7 +164,22 @@ fun AtelierView(
         val aspect = work?.let { it.width / it.height.toFloat().coerceAtLeast(1f) } ?: 0.8f
         val canvas = remember(layout, aspect) { layout.canvasRect(aspect) }
         var pressed by remember { mutableStateOf(StudioTarget.NONE) }
-        Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawStudioOutside(p, layout) }
+        // The garden is out of focus, as through a camera focused on the room: it is drawn
+        // once at a quarter of the size and spread out softly (cheap, and it never redraws).
+        val density = LocalDensity.current
+        val outside = remember(layout, p) {
+            val sw = (w / 4f).roundToInt().coerceAtLeast(1)
+            val sh = (h / 4f).roundToInt().coerceAtLeast(1)
+            ImageBitmap(sw, sh).also { img ->
+                CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(sw.toFloat(), sh.toFloat())) {
+                    scale(sw / w, sh / h, pivot = Offset.Zero) { drawStudioOutside(p, layout) }
+                }
+            }
+        }
+        val grain = rememberGrain()
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            drawImage(outside, dstSize = IntSize(w.roundToInt(), h.roundToInt()), filterQuality = FilterQuality.High)
+        }
         if (p.drift != Drift.NONE) {
             val time by rememberSceneClock(animate && !reduceMotion)
             Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawStudioDrift(p, layout, time) }
@@ -160,11 +198,19 @@ fun AtelierView(
                         onTap = { o -> act(layout.hit(o, canvas)) },
                     )
                 },
-        ) { drawStudio(p, layout, canvas, work, crateWorks) }
+        ) {
+            drawStudio(p, layout, canvas, work, crateWorks)
+            drawGrain(grain)
+        }
         // A soft glow on what is being pressed (on its own layer, so the room is not redrawn).
         if (pressed != StudioTarget.NONE && pressed != StudioTarget.GLASS) {
             Canvas(Modifier.fillMaxSize()) {
-                val c = layout.labelFor(pressed, canvas)
+                val c = when (pressed) {
+                    StudioTarget.TABLE -> Offset((layout.paper[0].x + layout.paper[2].x) / 2f, (layout.paper[0].y + layout.paper[2].y) / 2f)
+                    StudioTarget.BRUSHES -> layout.labelFor(StudioTarget.BRUSHES, canvas)
+                    StudioTarget.EASEL -> canvas.center
+                    else -> layout.crate.center
+                }
                 val r = layout.scale(3f) * 0.35f
                 drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), c, r), r, c)
             }
@@ -173,10 +219,10 @@ fun AtelierView(
             SceneHints(
                 p,
                 listOf(
-                    layout.labelFor(StudioTarget.TABLE, canvas) to labels.tableShort,
-                    layout.labelFor(StudioTarget.BRUSHES, canvas) to labels.brushesShort,
-                    layout.labelFor(StudioTarget.EASEL, canvas) to labels.easelShort,
-                    layout.labelFor(StudioTarget.CRATE, canvas) to labels.crateShort,
+                    SceneHint(layout.labelFor(StudioTarget.TABLE, canvas), labels.tableShort, HintStyle.PAPER, -3f),
+                    SceneHint(layout.labelFor(StudioTarget.BRUSHES, canvas), labels.brushesShort, HintStyle.BRASS),
+                    SceneHint(layout.labelFor(StudioTarget.EASEL, canvas), labels.easelShort, HintStyle.BRASS),
+                    SceneHint(layout.labelFor(StudioTarget.CRATE, canvas), labels.crateShort, HintStyle.WOOD),
                 ),
             )
         }
@@ -191,41 +237,87 @@ fun AtelierView(
     }
 }
 
+/** A fine grain over the room, so flat colors read as real surfaces (made once, in the background). */
+@Composable
+internal fun rememberGrain(): ImageBitmap? {
+    val grain by produceState<ImageBitmap?>(null) {
+        value = withContext(Dispatchers.Default) { PaperTextures.tile(PaperTexture.FINE)?.asImageBitmap() }
+    }
+    return grain
+}
+
+internal fun DrawScope.drawGrain(grain: ImageBitmap?) {
+    if (grain == null) return
+    drawRect(ShaderBrush(ImageShader(grain, TileMode.Repeated, TileMode.Repeated)), alpha = 0.10f, blendMode = BlendMode.Multiply)
+}
+
+/** How a label is made, so it belongs to the thing it names. */
+enum class HintStyle {
+    /** A small engraved brass plaque, as on a gallery wall. */
+    BRASS,
+    /** A paper tag, as tucked on an easel or under a sheet. */
+    PAPER,
+    /** Letters burned into wood, as on a crate or a shelf. */
+    WOOD,
+}
+
+/** A label: where its center goes, what it says, and how it is made. */
+class SceneHint(val at: Offset, val text: String, val style: HintStyle, val tilt: Float = 0f)
+
 /**
- * Small, quiet labels on the things that can be tapped. They are only hints: the picture
- * and the buttons in the title bar work without them. Invisible to screen readers (the
- * accessible buttons already say the same).
+ * Small, quiet labels made as part of the room (a brass plaque, a paper tag, letters in
+ * wood), each on the thing it names and never over an artwork. They are only hints: the
+ * picture and the buttons in the title bar work without them. Invisible to screen readers
+ * (the accessible buttons already say the same).
  */
 @Composable
-internal fun SceneHints(p: AtelierPalette, items: List<Pair<Offset, String>>) {
+internal fun SceneHints(p: AtelierPalette, items: List<SceneHint>) {
     Layout(
-        content = {
-            items.forEach { (_, text) ->
-                Surface(
-                    color = p.placard.copy(alpha = 0.80f),
-                    contentColor = p.ink,
-                    shape = RoundedCornerShape(10.dp),
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.clearAndSetSemantics { },
-                ) {
-                    Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(p.oak))
-                        Text(text, fontSize = 11.sp, letterSpacing = 0.3.sp, modifier = Modifier.padding(start = 5.dp), maxLines = 1)
-                    }
-                }
-            }
-        },
+        content = { items.forEach { HintLabel(p, it) } },
         modifier = Modifier.fillMaxSize(),
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(Constraints()) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeables.forEachIndexed { i, pl ->
-                val at = items[i].first
+                val at = items[i].at
                 val x = (at.x - pl.width / 2f).roundToInt().coerceIn(0, (constraints.maxWidth - pl.width).coerceAtLeast(0))
                 val y = (at.y - pl.height / 2f).roundToInt().coerceIn(0, (constraints.maxHeight - pl.height).coerceAtLeast(0))
                 pl.place(x, y)
             }
         }
+    }
+}
+
+@Composable
+private fun HintLabel(p: AtelierPalette, h: SceneHint) {
+    val base = Modifier.clearAndSetSemantics { }.rotate(h.tilt)
+    when (h.style) {
+        HintStyle.BRASS -> Box(
+            base
+                .shadow(1.dp, RoundedCornerShape(2.dp))
+                .background(Brush.verticalGradient(listOf(lerp(p.brass, Color.White, 0.25f), p.brass, p.brassDark)), RoundedCornerShape(2.dp))
+                .border(0.5.dp, p.brassDark, RoundedCornerShape(2.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+            Text(
+                h.text.uppercase(), fontSize = 9.sp, letterSpacing = 1.4.sp, fontFamily = FontFamily.Serif,
+                color = lerp(p.brassDark, Color.Black, 0.55f), maxLines = 1,
+            )
+        }
+        HintStyle.PAPER -> Box(
+            base
+                .shadow(2.dp, RoundedCornerShape(1.dp))
+                .background(Color(0xFFFBF6EA), RoundedCornerShape(1.dp))
+                .padding(horizontal = 7.dp, vertical = 2.dp),
+        ) {
+            // Handwritten in pencil.
+            Text(h.text, fontSize = 11.sp, fontFamily = FontFamily.Cursive, color = Color(0xFF4A443C), maxLines = 1)
+        }
+        HintStyle.WOOD -> Text(
+            h.text.uppercase(), fontSize = 10.sp, letterSpacing = 1.6.sp, fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.SemiBold, color = Color(0xFF3B2614).copy(alpha = 0.72f), maxLines = 1,
+            modifier = base.padding(horizontal = 4.dp, vertical = 1.dp),
+        )
     }
 }
 

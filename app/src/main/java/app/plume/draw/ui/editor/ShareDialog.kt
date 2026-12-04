@@ -1,5 +1,8 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Crop
+import app.plume.draw.AppSettings
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -109,14 +112,19 @@ fun ShareDialog(
                             }
                         }
                     }
-                    SectionLabel(stringResource(R.string.framing))
-                    SegmentedChoice(ShareFraming.entries, o.framing, { stringResource(it.labelRes) }, { o = o.copy(framing = it) })
-                    if (o.framing != ShareFraming.ORIGINAL) {
-                        SectionLabel(stringResource(R.string.background))
-                        SegmentedChoice(ShareBackground.entries, o.background, { stringResource(it.labelRes) }, { o = o.copy(background = it) })
+                    GroupCard(stringResource(R.string.framing), Icons.Outlined.Crop) {
+                        SegmentedChoice(ShareFraming.entries, o.framing, { stringResource(it.labelRes) }, { o = o.copy(framing = it) })
+                        if (o.framing != ShareFraming.ORIGINAL) {
+                            SectionLabel(stringResource(R.string.background))
+                            SegmentedChoice(ShareBackground.entries, o.background, { stringResource(it.labelRes) }, { o = o.copy(background = it) })
+                        }
                     }
-                    SectionLabel(stringResource(R.string.file_format))
-                    SegmentedChoice(ProjectIO.ImageFormat.entries, o.format, { it.name }, { o = o.copy(format = it) })
+                    GroupCard(stringResource(R.string.file_format), Icons.Outlined.Image) {
+                        SegmentedChoice(ProjectIO.ImageFormat.entries, o.format, { it.name }, { o = o.copy(format = it) })
+                        if (rememberSignature() != null) {
+                            LabeledSwitch(stringResource(R.string.sign_image), AppSettings.signOnExport, { AppSettings.updateSignOnExport(it) })
+                        }
+                    }
                     Text(
                         stringResource(R.string.share_format_note),
                         style = MaterialTheme.typography.bodySmall,

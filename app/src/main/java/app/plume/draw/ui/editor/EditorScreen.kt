@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -322,7 +324,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
             canShareVideo = Timelapse.frameCount(context, c.projectId) > 1,
             videoProgress = vm.videoProgress,
             onShare = { o ->
-                vm.share(o) { uri, mime ->
+                vm.requestShare(o) { uri, mime ->
                     sharing = false
                     startShare(context, uri, mime, shareTitle)
                 }
@@ -330,6 +332,20 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
             },
             onDismiss = { sharing = false },
         )
+    }
+    // Placing the signature before an export or a share.
+    if (vm.pendingExport != null) {
+        val signature = rememberSignature()
+        val art by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, c.layersVersion) {
+            val out = c.compositor.output
+            val s = (1600f / maxOf(out.width, out.height)).coerceAtMost(1f)
+            value = android.graphics.Bitmap.createScaledBitmap(
+                out, (out.width * s).roundToInt().coerceAtLeast(1), (out.height * s).roundToInt().coerceAtLeast(1), true,
+            ).asImageBitmap()
+        }
+        if (signature != null) {
+            SignaturePlacer(art, signature, AppSettings.signStamp, onCancel = { vm.cancelSigned() }, onConfirm = { vm.confirmSigned(it) })
+        }
     }
     if (c.textRequest != null) TextDialog(c)
     if (!AppSettings.gestureTipsShown && !c.focusMode) GestureTipsDialog { AppSettings.updateGestureTipsShown(true) }
@@ -678,7 +694,7 @@ private fun BoxScope.PanelHost(
                 CanvasPanel(
                     c, vm.videoProgress, frames,
                     onChange = { vm.changeCanvas(it); c.panel = Panel.NONE },
-                    onExport = { vm.exportCurrent(it) },
+                    onExport = { vm.requestExport(it) },
                     onShare = onShare,
                     onExportVideo = { vm.exportTimelapse() },
                     modifier = inner,

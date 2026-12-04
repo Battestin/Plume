@@ -1,5 +1,10 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.HistoryEdu
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -58,93 +63,101 @@ fun SettingsPanel(c: EditorController, modifier: Modifier = Modifier) {
 @Composable
 fun SettingsContent(modifier: Modifier = Modifier) {
     Column(modifier) {
-        SectionLabel(stringResource(R.string.pen_and_touch))
-        OptionRow(
-            icon = Icons.Outlined.Draw,
-            title = stringResource(R.string.stylus_only),
-            description = stringResource(R.string.stylus_only_desc),
-            checked = AppSettings.stylusOnly,
-            onChange = { AppSettings.updateStylusOnly(it) },
-        )
-        OptionRow(
-            icon = Icons.Outlined.BackHand,
-            title = stringResource(R.string.palm_rejection),
-            description = stringResource(R.string.palm_rejection_desc),
-            checked = AppSettings.palmRejection,
-            onChange = { AppSettings.updatePalmRejection(it) },
-        )
+        GroupCard(stringResource(R.string.pen_and_touch), Icons.Outlined.Draw) {
+            OptionRow(
+                icon = Icons.Outlined.Draw,
+                title = stringResource(R.string.stylus_only),
+                description = stringResource(R.string.stylus_only_desc),
+                checked = AppSettings.stylusOnly,
+                onChange = { AppSettings.updateStylusOnly(it) },
+            )
+            OptionRow(
+                icon = Icons.Outlined.BackHand,
+                title = stringResource(R.string.palm_rejection),
+                description = stringResource(R.string.palm_rejection_desc),
+                checked = AppSettings.palmRejection,
+                onChange = { AppSettings.updatePalmRejection(it) },
+            )
+            SectionLabel(stringResource(R.string.pen_button))
+            PenButtonPicker()
+            SectionLabel(stringResource(R.string.pressure_curve))
+            PressureCurvePicker()
+        }
 
-        SectionLabel(stringResource(R.string.pen_button))
-        PenButtonPicker()
+        GroupCard(stringResource(R.string.helpers), Icons.Outlined.AutoFixHigh) {
+            OptionRow(
+                Icons.Outlined.Colorize, stringResource(R.string.hold_eyedropper), stringResource(R.string.hold_eyedropper_desc),
+                AppSettings.holdEyedropper, { AppSettings.updateHoldEyedropper(it) },
+            )
+            OptionRow(
+                Icons.Outlined.Gesture, stringResource(R.string.hold_shape), stringResource(R.string.hold_shape_desc),
+                AppSettings.holdShape, { AppSettings.updateHoldShape(it) },
+            )
+            OptionRow(
+                Icons.Outlined.Movie, stringResource(R.string.timelapse_default), stringResource(R.string.timelapse_default_desc),
+                AppSettings.recordTimelapse, { AppSettings.updateRecordTimelapse(it) },
+            )
+            TextButton(onClick = { AppSettings.updateGestureTipsShown(false) }) { Text(stringResource(R.string.show_gesture_tips)) }
+        }
 
-        SectionLabel(stringResource(R.string.pressure_curve))
-        PressureCurvePicker()
+        GroupCard(stringResource(R.string.layout_and_feedback), Icons.Outlined.Tune) {
+            SectionLabel(stringResource(R.string.color_picker))
+            SegmentedChoice(
+                options = ColorPickerStyle.entries,
+                selected = AppSettings.colorPickerStyle,
+                label = { stringResource(it.labelRes) },
+                onSelect = { AppSettings.updateColorPickerStyle(it) },
+            )
+            OptionRow(
+                icon = Icons.Outlined.SwapHoriz,
+                title = stringResource(R.string.left_handed),
+                description = stringResource(R.string.left_handed_desc),
+                checked = AppSettings.leftHanded,
+                onChange = { AppSettings.updateLeftHanded(it) },
+            )
+            OptionRow(
+                icon = Icons.Outlined.Vibration,
+                title = stringResource(R.string.haptics),
+                description = stringResource(R.string.haptics_desc),
+                checked = AppSettings.haptics,
+                onChange = { AppSettings.updateHaptics(it) },
+            )
+        }
 
-        SectionLabel(stringResource(R.string.helpers))
-        OptionRow(
-            Icons.Outlined.Colorize, stringResource(R.string.hold_eyedropper), stringResource(R.string.hold_eyedropper_desc),
-            AppSettings.holdEyedropper, { AppSettings.updateHoldEyedropper(it) },
-        )
-        OptionRow(
-            Icons.Outlined.Gesture, stringResource(R.string.hold_shape), stringResource(R.string.hold_shape_desc),
-            AppSettings.holdShape, { AppSettings.updateHoldShape(it) },
-        )
-        OptionRow(
-            Icons.Outlined.Movie, stringResource(R.string.timelapse_default), stringResource(R.string.timelapse_default_desc),
-            AppSettings.recordTimelapse, { AppSettings.updateRecordTimelapse(it) },
-        )
-        TextButton(onClick = { AppSettings.updateGestureTipsShown(false) }) { Text(stringResource(R.string.show_gesture_tips)) }
+        GroupCard(stringResource(R.string.home_scene), Icons.Outlined.Home) {
+            HomeScenePicker()
+            OptionRow(
+                icon = Icons.Outlined.Lightbulb,
+                title = stringResource(R.string.studio_hints),
+                description = stringResource(R.string.studio_hints_desc),
+                checked = AppSettings.studioHints,
+                onChange = { AppSettings.updateStudioHints(it) },
+            )
+            SectionLabel(stringResource(R.string.atelier_seasons))
+            SeasonPicker()
+        }
 
-        SectionLabel(stringResource(R.string.color_picker))
-        SegmentedChoice(
-            options = ColorPickerStyle.entries,
-            selected = AppSettings.colorPickerStyle,
-            label = { stringResource(it.labelRes) },
-            onSelect = { AppSettings.updateColorPickerStyle(it) },
-        )
+        GroupCard(stringResource(R.string.signature), Icons.Outlined.HistoryEdu) {
+            SignatureSettings()
+        }
 
-        SectionLabel(stringResource(R.string.layout_and_feedback))
-        OptionRow(
-            icon = Icons.Outlined.SwapHoriz,
-            title = stringResource(R.string.left_handed),
-            description = stringResource(R.string.left_handed_desc),
-            checked = AppSettings.leftHanded,
-            onChange = { AppSettings.updateLeftHanded(it) },
-        )
-        OptionRow(
-            icon = Icons.Outlined.Vibration,
-            title = stringResource(R.string.haptics),
-            description = stringResource(R.string.haptics_desc),
-            checked = AppSettings.haptics,
-            onChange = { AppSettings.updateHaptics(it) },
-        )
+        GroupCard(stringResource(R.string.language), Icons.Outlined.Translate) {
+            LanguagePicker()
+        }
 
-        SectionLabel(stringResource(R.string.home_scene))
-        HomeScenePicker()
-        SectionLabel(stringResource(R.string.atelier_seasons))
-        OptionRow(
-            icon = Icons.Outlined.Lightbulb,
-            title = stringResource(R.string.studio_hints),
-            description = stringResource(R.string.studio_hints_desc),
-            checked = AppSettings.studioHints,
-            onChange = { AppSettings.updateStudioHints(it) },
-        )
-        SeasonPicker()
-
-        SectionLabel(stringResource(R.string.language))
-        LanguagePicker()
-
-        SectionLabel(stringResource(R.string.privacy))
-        OptionRow(
-            Icons.Outlined.Shield, stringResource(R.string.block_screenshots), stringResource(R.string.block_screenshots_desc),
-            AppSettings.blockScreenshots, { AppSettings.updateBlockScreenshots(it) },
-        )
-        Text(
-            stringResource(R.string.privacy_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
-        )
+        GroupCard(stringResource(R.string.privacy), Icons.Outlined.Shield) {
+            OptionRow(
+                Icons.Outlined.Shield, stringResource(R.string.block_screenshots), stringResource(R.string.block_screenshots_desc),
+                AppSettings.blockScreenshots, { AppSettings.updateBlockScreenshots(it) },
+            )
+            Text(
+                stringResource(R.string.privacy_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            )
+        }
+        VSpace(12.dp)
     }
 }
 

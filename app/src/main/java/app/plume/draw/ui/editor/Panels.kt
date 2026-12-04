@@ -1,5 +1,8 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Flip
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -380,126 +383,128 @@ fun AssistPanel(c: EditorController, modifier: Modifier = Modifier) {
     PanelSurface(title = stringResource(R.string.assist_title), onClose = { c.panel = Panel.NONE }, modifier = modifier) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
             // Hold gestures: on by default, one tap to turn off or on again; kept for every artwork.
-            SectionLabel(stringResource(R.string.helpers))
-            OptionRow(
-                Icons.Outlined.Colorize, stringResource(R.string.hold_eyedropper), stringResource(R.string.hold_eyedropper_desc),
-                AppSettings.holdEyedropper, {
-                    AppSettings.updateHoldEyedropper(it)
-                    c.showHud(if (it) HudKind.ON else HudKind.OFF, if (it) R.string.hud_hold_pick_on else R.string.hud_hold_pick_off)
-                },
-            )
-            OptionRow(
-                Icons.Outlined.Gesture, stringResource(R.string.hold_shape), stringResource(R.string.hold_shape_desc),
-                AppSettings.holdShape, {
-                    AppSettings.updateHoldShape(it)
-                    c.showHud(if (it) HudKind.ON else HudKind.OFF, if (it) R.string.hud_hold_shape_on else R.string.hud_hold_shape_off)
-                },
-            )
-
-            SectionLabel(stringResource(R.string.symmetry))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SymmetryMode.entries.forEach { m ->
-                    FilterChip(
-                        selected = c.symmetry == m,
-                        onClick = {
-                            haptic()
-                            c.symmetry = m
-                            c.showHud(if (m == SymmetryMode.OFF) HudKind.OFF else HudKind.ON, R.string.hud_symmetry, UiText(m.labelRes))
-                        },
-                        label = { Text(stringResource(m.labelRes)) },
-                    )
-                }
-            }
-            if (c.symmetry == SymmetryMode.RADIAL) {
-                LabeledSlider(stringResource(R.string.copies), c.radialCount.toFloat(), { c.radialCount = it.roundToInt() }, 2f..16f, "${c.radialCount}", steps = 13)
-            }
-
-            SectionLabel(stringResource(R.string.ruler))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RulerMode.entries.forEach { m ->
-                    val needsGuides = m == RulerMode.PERSPECTIVE && c.perspective == PerspectiveMode.OFF
-                    FilterChip(
-                        selected = c.ruler == m,
-                        enabled = !needsGuides,
-                        onClick = {
-                            haptic()
-                            c.ruler = m
-                            c.showHud(if (m == RulerMode.OFF) HudKind.OFF else HudKind.ON, R.string.hud_ruler, UiText(m.labelRes))
-                        },
-                        label = { Text(stringResource(m.labelRes)) },
-                    )
-                }
-            }
-            when (c.ruler) {
-                RulerMode.LINE -> LabeledSwitch(stringResource(R.string.snap_15), c.snapLineAngle, { c.snapLineAngle = it })
-                RulerMode.PARALLEL -> LabeledSlider(stringResource(R.string.angle), c.rulerAngle, { c.rulerAngle = it }, -90f..90f, "${c.rulerAngle.roundToInt()}°")
-                else -> Unit
-            }
-
-            // Copying from a reference: light table and copy grid.
-            SectionLabel(stringResource(R.string.copy_aids))
-            if (c.reference == null) {
-                Text(
-                    stringResource(R.string.copy_aids_need_reference),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                TextButton(onClick = { c.referencePickRequest++ }) { Text(stringResource(R.string.choose_reference)) }
-            }
-            OptionRow(
-                Icons.Outlined.Layers, stringResource(R.string.light_table), stringResource(R.string.light_table_desc),
-                c.traceOn, { c.setTrace(it) },
-            )
-            if (c.traceOn) {
-                LabeledSlider(
-                    stringResource(R.string.reference_opacity), c.traceOpacity,
-                    { c.traceOpacity = it; c.onInvalidate?.invoke() }, 0.05f..0.95f, "${(c.traceOpacity * 100).roundToInt()}%",
-                )
-                SegmentedChoice(
-                    listOf(false, true), c.traceFill,
-                    { stringResource(if (it) R.string.trace_fill else R.string.trace_fit) },
-                    { c.traceFill = it; c.onInvalidate?.invoke() },
-                )
-            }
-            OptionRow(
-                Icons.Outlined.Grid4x4, stringResource(R.string.copy_grid), stringResource(R.string.copy_grid_desc),
-                c.copyGridOn, { c.setCopyGrid(it) },
-            )
-            if (c.copyGridOn) {
-                LabeledSlider(
-                    stringResource(R.string.grid_columns), c.copyGridCols.toFloat(),
-                    { c.copyGridCols = it.roundToInt(); c.onInvalidate?.invoke() }, 2f..12f, "${c.copyGridCols}", steps = 9,
-                )
-                LabeledSlider(
-                    stringResource(R.string.grid_rows), c.copyGridRows.toFloat(),
-                    { c.copyGridRows = it.roundToInt(); c.onInvalidate?.invoke() }, 2f..24f, "${c.copyGridRows}", steps = 21,
-                )
-                TextButton(onClick = { haptic(); c.squareCopyGridCells() }) { Text(stringResource(R.string.square_cells)) }
-            }
-
-            SectionLabel(stringResource(R.string.guides))
-            OptionRow(Icons.Outlined.GridOn, stringResource(R.string.grid), null, c.gridOn, {
-                c.gridOn = it
-                c.onInvalidate?.invoke()
-            })
-            if (c.gridOn) {
-                LabeledSlider(stringResource(R.string.grid_size), c.gridSize.toFloat(), { c.gridSize = it.roundToInt(); c.onInvalidate?.invoke() }, 16f..400f, "${c.gridSize} px")
-            }
-            Text(stringResource(R.string.perspective), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-            SegmentedChoice(PerspectiveMode.entries, c.perspective, { stringResource(it.labelRes) }, {
-                c.perspective = it
-                if (it == PerspectiveMode.OFF) {
-                    c.editGuides = false
-                    if (c.ruler == RulerMode.PERSPECTIVE) c.ruler = RulerMode.OFF
-                }
-                c.onInvalidate?.invoke()
-            })
-            if (c.perspective != PerspectiveMode.OFF) {
+            GroupCard(stringResource(R.string.helpers), Icons.Outlined.AutoFixHigh) {
                 OptionRow(
-                    Icons.Outlined.OpenWith, stringResource(R.string.edit_vanishing_points), stringResource(R.string.edit_vanishing_points_desc),
-                    c.editGuides, { c.editGuides = it; c.onInvalidate?.invoke() },
+                    Icons.Outlined.Colorize, stringResource(R.string.hold_eyedropper), stringResource(R.string.hold_eyedropper_desc),
+                    AppSettings.holdEyedropper, {
+                        AppSettings.updateHoldEyedropper(it)
+                        c.showHud(if (it) HudKind.ON else HudKind.OFF, if (it) R.string.hud_hold_pick_on else R.string.hud_hold_pick_off)
+                    },
                 )
+                OptionRow(
+                    Icons.Outlined.Gesture, stringResource(R.string.hold_shape), stringResource(R.string.hold_shape_desc),
+                    AppSettings.holdShape, {
+                        AppSettings.updateHoldShape(it)
+                        c.showHud(if (it) HudKind.ON else HudKind.OFF, if (it) R.string.hud_hold_shape_on else R.string.hud_hold_shape_off)
+                    },
+                )
+            }
+            GroupCard(stringResource(R.string.symmetry), Icons.Outlined.Flip) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SymmetryMode.entries.forEach { m ->
+                        FilterChip(
+                            selected = c.symmetry == m,
+                            onClick = {
+                                haptic()
+                                c.symmetry = m
+                                c.showHud(if (m == SymmetryMode.OFF) HudKind.OFF else HudKind.ON, R.string.hud_symmetry, UiText(m.labelRes))
+                            },
+                            label = { Text(stringResource(m.labelRes)) },
+                        )
+                    }
+                }
+                if (c.symmetry == SymmetryMode.RADIAL) {
+                    LabeledSlider(stringResource(R.string.copies), c.radialCount.toFloat(), { c.radialCount = it.roundToInt() }, 2f..16f, "${c.radialCount}", steps = 13)
+                }
+            }
+            GroupCard(stringResource(R.string.ruler), Icons.Outlined.Straighten) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RulerMode.entries.forEach { m ->
+                        val needsGuides = m == RulerMode.PERSPECTIVE && c.perspective == PerspectiveMode.OFF
+                        FilterChip(
+                            selected = c.ruler == m,
+                            enabled = !needsGuides,
+                            onClick = {
+                                haptic()
+                                c.ruler = m
+                                c.showHud(if (m == RulerMode.OFF) HudKind.OFF else HudKind.ON, R.string.hud_ruler, UiText(m.labelRes))
+                            },
+                            label = { Text(stringResource(m.labelRes)) },
+                        )
+                    }
+                }
+                when (c.ruler) {
+                    RulerMode.LINE -> LabeledSwitch(stringResource(R.string.snap_15), c.snapLineAngle, { c.snapLineAngle = it })
+                    RulerMode.PARALLEL -> LabeledSlider(stringResource(R.string.angle), c.rulerAngle, { c.rulerAngle = it }, -90f..90f, "${c.rulerAngle.roundToInt()}°")
+                    else -> Unit
+                }
+
+                // Copying from a reference: light table and copy grid.
+            }
+            GroupCard(stringResource(R.string.copy_aids), Icons.Outlined.Layers) {
+                if (c.reference == null) {
+                    Text(
+                        stringResource(R.string.copy_aids_need_reference),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    TextButton(onClick = { c.referencePickRequest++ }) { Text(stringResource(R.string.choose_reference)) }
+                }
+                OptionRow(
+                    Icons.Outlined.Layers, stringResource(R.string.light_table), stringResource(R.string.light_table_desc),
+                    c.traceOn, { c.setTrace(it) },
+                )
+                if (c.traceOn) {
+                    LabeledSlider(
+                        stringResource(R.string.reference_opacity), c.traceOpacity,
+                        { c.traceOpacity = it; c.onInvalidate?.invoke() }, 0.05f..0.95f, "${(c.traceOpacity * 100).roundToInt()}%",
+                    )
+                    SegmentedChoice(
+                        listOf(false, true), c.traceFill,
+                        { stringResource(if (it) R.string.trace_fill else R.string.trace_fit) },
+                        { c.traceFill = it; c.onInvalidate?.invoke() },
+                    )
+                }
+                OptionRow(
+                    Icons.Outlined.Grid4x4, stringResource(R.string.copy_grid), stringResource(R.string.copy_grid_desc),
+                    c.copyGridOn, { c.setCopyGrid(it) },
+                )
+                if (c.copyGridOn) {
+                    LabeledSlider(
+                        stringResource(R.string.grid_columns), c.copyGridCols.toFloat(),
+                        { c.copyGridCols = it.roundToInt(); c.onInvalidate?.invoke() }, 2f..12f, "${c.copyGridCols}", steps = 9,
+                    )
+                    LabeledSlider(
+                        stringResource(R.string.grid_rows), c.copyGridRows.toFloat(),
+                        { c.copyGridRows = it.roundToInt(); c.onInvalidate?.invoke() }, 2f..24f, "${c.copyGridRows}", steps = 21,
+                    )
+                    TextButton(onClick = { haptic(); c.squareCopyGridCells() }) { Text(stringResource(R.string.square_cells)) }
+                }
+            }
+            GroupCard(stringResource(R.string.guides), Icons.Outlined.GridOn) {
+                OptionRow(Icons.Outlined.GridOn, stringResource(R.string.grid), null, c.gridOn, {
+                    c.gridOn = it
+                    c.onInvalidate?.invoke()
+                })
+                if (c.gridOn) {
+                    LabeledSlider(stringResource(R.string.grid_size), c.gridSize.toFloat(), { c.gridSize = it.roundToInt(); c.onInvalidate?.invoke() }, 16f..400f, "${c.gridSize} px")
+                }
+                Text(stringResource(R.string.perspective), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                SegmentedChoice(PerspectiveMode.entries, c.perspective, { stringResource(it.labelRes) }, {
+                    c.perspective = it
+                    if (it == PerspectiveMode.OFF) {
+                        c.editGuides = false
+                        if (c.ruler == RulerMode.PERSPECTIVE) c.ruler = RulerMode.OFF
+                    }
+                    c.onInvalidate?.invoke()
+                })
+                if (c.perspective != PerspectiveMode.OFF) {
+                    OptionRow(
+                        Icons.Outlined.OpenWith, stringResource(R.string.edit_vanishing_points), stringResource(R.string.edit_vanishing_points_desc),
+                        c.editGuides, { c.editGuides = it; c.onInvalidate?.invoke() },
+                    )
+                }
             }
             VSpace(8.dp)
             Text(

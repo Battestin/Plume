@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -216,6 +217,42 @@ fun PanelSurface(
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             content()
+        }
+    }
+}
+
+/**
+ * A group of related options on a soft card, with a heading. Used by every panel and
+ * screen of options, so they all read the same way.
+ */
+@Composable
+fun GroupCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 10.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(bottom = 2.dp).semantics { heading() },
+            ) {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                }
+                Text(
+                    title, style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(start = if (icon != null) 8.dp else 0.dp),
+                )
+            }
+            Column(content = content)
         }
     }
 }

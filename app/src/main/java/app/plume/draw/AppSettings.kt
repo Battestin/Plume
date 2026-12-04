@@ -1,5 +1,6 @@
 package app.plume.draw
 
+import app.plume.draw.engine.SignatureStamp
 import android.content.Context
 import android.content.SharedPreferences
 import android.hardware.input.InputManager
@@ -90,6 +91,14 @@ object AppSettings {
     var blockScreenshots by mutableStateOf(false); private set
     var seasonMode by mutableStateOf(AtelierSeasonMode.FIXED); private set
     var homeScene by mutableStateOf(HomeScene.CLASSIC); private set
+    /** Put the signature on exported and shared images (the user places it each time). */
+    var signOnExport by mutableStateOf(false); private set
+    /** Where the signature went last time, offered again next time. */
+    var signStamp by mutableStateOf(SignatureStamp(0.84f, 0.9f, 0.22f)); private set
+    /** Turn the light paper of a photographed signature into transparency when importing it. */
+    var signClearLight by mutableStateOf(true); private set
+    /** Changes whenever the signature image changes, so its previews refresh. */
+    var signVersion by mutableStateOf(0); private set
     /** Small labels in the atelier saying what each thing opens. */
     var studioHints by mutableStateOf(true); private set
     /** Works chosen to hang in the atelier (project ids, at most [ATELIER_WALL]); empty spots show the latest works. */
@@ -115,6 +124,13 @@ object AppSettings {
         seasonMode = enumPref("seasonMode", AtelierSeasonMode.FIXED)
         studioHints = prefs.getBoolean("studioHints", true)
         homeScene = enumPref("homeScene", HomeScene.CLASSIC)
+        signOnExport = prefs.getBoolean("signOnExport", false)
+        signClearLight = prefs.getBoolean("signClearLight", true)
+        signStamp = SignatureStamp(
+            prefs.getFloat("signX", 0.84f).coerceIn(0f, 1f),
+            prefs.getFloat("signY", 0.9f).coerceIn(0f, 1f),
+            prefs.getFloat("signW", 0.22f).coerceIn(0.03f, 1f),
+        )
         atelierPicks = (prefs.getString("atelierPicks", "") ?: "").split(',')
             .filter { it.matches(Regex("[A-Za-z0-9-]{1,64}")) }.distinct().take(ATELIER_WALL)
         stylusDecided = prefs.contains("stylusOnly")
@@ -194,6 +210,13 @@ object AppSettings {
         prefs.edit().putString("atelierPicks", atelierPicks.joinToString(",")).apply()
     }
 
+    fun updateSignOnExport(v: Boolean) { signOnExport = v; prefs.edit().putBoolean("signOnExport", v).apply() }
+    fun updateSignClearLight(v: Boolean) { signClearLight = v; prefs.edit().putBoolean("signClearLight", v).apply() }
+    fun updateSignStamp(v: SignatureStamp) {
+        signStamp = v
+        prefs.edit().putFloat("signX", v.x).putFloat("signY", v.y).putFloat("signW", v.width).apply()
+    }
+    fun signatureChanged() { signVersion++ }
     fun updateHomeScene(v: HomeScene) { homeScene = v; prefs.edit().putString("homeScene", v.name).apply() }
     fun updateStudioHints(v: Boolean) { studioHints = v; prefs.edit().putBoolean("studioHints", v).apply() }
     fun updateSeasonMode(v: AtelierSeasonMode) { seasonMode = v; prefs.edit().putString("seasonMode", v.name).apply() }

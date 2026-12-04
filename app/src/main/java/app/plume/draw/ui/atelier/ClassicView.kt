@@ -69,6 +69,7 @@ fun ClassicAtelierView(
         val layout = remember(fullW, fullH, top) { SceneLayout(fullW, fullH - top) }
         val floor = remember(layout) { buildHerringbone(layout) }
         var pressed by remember { mutableStateOf(ClassicTarget.NONE) }
+        val grain = rememberGrain()
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             drawClassicCeiling(p, fullW, top)
             translate(0f, top) { drawClassicBack(p, layout) }
@@ -92,7 +93,10 @@ fun ClassicAtelierView(
                         onTap = { o -> act(target(o)) },
                     )
                 },
-        ) { translate(0f, top) { drawClassicFront(p, layout, floor, works) } }
+        ) {
+            translate(0f, top) { drawClassicFront(p, layout, floor, works) }
+            drawGrain(grain)
+        }
         // A soft glow on what is being pressed (on its own layer, so the room is not redrawn).
         if (pressed == ClassicTarget.WALL || pressed == ClassicTarget.EASEL) {
             Canvas(Modifier.fillMaxSize()) {
@@ -104,13 +108,14 @@ fun ClassicAtelierView(
         }
         fun moved(r: Rect) = Rect(r.left, r.top + top, r.right, r.bottom + top)
         if (showLabels) {
-            val g = layout.galleryArea
             val e = layout.easelCanvas
             SceneHints(
                 p,
                 listOf(
-                    Offset(g.center.x, g.bottom + top + layout.unit * 0.02f) to labels.wallShort,
-                    Offset(e.center.x, e.top + top - layout.unit * 0.05f) to labels.easelShort,
+                    // A brass plaque on the wall, just above the wall of works on the left.
+                    SceneHint(Offset(layout.grid.left + layout.grid.width * 0.14f, layout.grid.top + top - layout.unit * 0.03f), labels.wallShort, HintStyle.BRASS),
+                    // A paper tag tucked on the easel's mast, below the canvas.
+                    SceneHint(Offset(e.center.x + layout.unit * 0.012f, e.bottom + top + layout.unit * 0.07f), labels.easelShort, HintStyle.PAPER, 4f),
                 ),
             )
         }

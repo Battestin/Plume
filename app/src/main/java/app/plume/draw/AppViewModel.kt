@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.plume.draw.engine.SignatureStamp
+import app.plume.draw.engine.Signature
 import app.plume.draw.engine.CanvasFactory
 import app.plume.draw.engine.CanvasOps
 import app.plume.draw.engine.CanvasSpec
@@ -207,12 +209,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun exportCurrent(format: ProjectIO.ImageFormat) {
+    /** An export waiting for the user to place the signature. */
+    sealed interface PendingExport {
+        data class Save(val format: ProjectIO.ImageFormat) : PendingExport
+        data class Share(val options: ShareOptions, val onReady: (Uri, String) -> Unit) : PendingExport
+    }
+
+    var pendingExport by mutableStateOf<PendingExport?>(null)
+        private set
+
+    private fun signing() = AppSettings.signOnExport && Signature.exists(ctx)
+
+    /** Saves the image, first letting the user place the signature when that is turned on. */
+    fun requestExport(format: ProjectIO.ImageFormat) {
+        if (signing()) pendingExport = PendingExport.Save(format) else exportCurrent(format)
+    }
+
+    /** Shares, first letting the user place the signature on images when that is turned on. */
+    fun requestShare(o: ShareOptions, onReady: (Uri, String) -> Unit) {
+        if (o.kind == ShareKind.IMAGE && signing()) pendingExport = PendingExport.Share(o, onReady) else share(o, null, onReady)
+    }
+
+    fun cancelSigned() { pendingExport = null }
+
+    fun confirmSigned(stamp: SignatureStamp) {
+        val p = pendingExport ?: return
+        pendingExport = null
+        AppSettings.updateSignStamp(stamp)
+        when (p) {
+            is PendingExport.Save -> exportCurrent(p.format, stamp)
+            is PendingExport.Share -> share(p.options, stamp, p.onReady)
+        }
+    }
+
+    /** The flattened artwork with the signature on it, when there is one to place. */
+    private fun signed(art: Bitmap, stamp: SignatureStamp?): Bitmap {
+        if (stamp == null) return art
+        val sig = Signature.load(ctx) ?: return art
+        val out = Signature.stamp(art, sig, stamp)
+        sig.recycle()
+        if (out !== art) art.recycle()
+        return out
+    }
+
+    fun exportCurrent(format: ProjectIO.ImageFormat, stamp: SignatureStamp? = null) {
         val c = editor ?: return
         viewModelScope.launch {
-            val bmp = c.flattened()
-            val uri = withContext(Dispatchers.IO) { ProjectIO.exportImage(ctx, bmp, c.name, format) }
-            bmp.recycle()
+            val flat = c.flattened()
+            val uri = withContext(Dispatchers.IO) {
+                val bmp = signed(flat, stamp)
+                ProjectIO.exportImage(ctx, bmp, c.name, format).also { bmp.recycle() }
+            }
             if (uri != null) c.toast(R.string.msg_saved_to_pictures) else c.toast(R.string.msg_export_failed)
         }
     }
@@ -221,7 +268,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Prepares a file for the share sheet (Instagram, WhatsApp, TikTok…) and hands its link
      * and type to [onReady]. Images are framed for social apps when asked; videos are the time-lapse.
      */
-    fun share(o: ShareOptions, onReady: (Uri, String) -> Unit) {
+    fun share(o: ShareOptions, stamp: SignatureStamp? = null, onReady: (Uri, String) -> Unit) {
         val c = editor ?: return
         if (o.kind == ShareKind.VIDEO) {
             if (videoProgress != null) return
@@ -237,9 +284,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            val art = c.flattened()
-            val uri = withContext(Dispatchers.Default) { shareImageFile(art, c.name, o) }
-            art.recycle()
+            val flat = c.flattened()
+            val uri = withContext(Dispatchers.Default) {
+                val art = signed(flat, stamp)
+                shareImageFile(art, c.name, o).also { art.recycle() }
+            }
             if (uri != null) onReady(uri, o.format.mime) else c.toast(R.string.msg_export_failed)
         }
     }
