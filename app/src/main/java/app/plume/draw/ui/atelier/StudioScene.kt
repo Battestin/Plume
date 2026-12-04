@@ -36,11 +36,17 @@ private fun paint(i: Int) = Color(paintColors[((i % paintColors.size) + paintCol
 
 private fun mix(a: Offset, b: Offset, t: Float) = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 
-private fun polygon(vararg pts: Offset) = Path().apply {
+/** A closed polygon. (Offset is a value class, so it cannot be a vararg.) */
+private fun polygon(pts: List<Offset>) = Path().apply {
     moveTo(pts[0].x, pts[0].y)
     for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
     close()
 }
+
+private fun polygon(a: Offset, b: Offset, c: Offset) = polygon(listOf(a, b, c))
+private fun polygon(a: Offset, b: Offset, c: Offset, d: Offset) = polygon(listOf(a, b, c, d))
+private fun polygon(a: Offset, b: Offset, c: Offset, d: Offset, e: Offset) = polygon(listOf(a, b, c, d, e))
+private fun polygon(a: Offset, b: Offset, c: Offset, d: Offset, e: Offset, f: Offset) = polygon(listOf(a, b, c, d, e, f))
 
 private fun inside(o: Offset, pts: List<Offset>): Boolean {
     var c = false
@@ -368,7 +374,7 @@ private fun DrawScope.drawCabinet(p: AtelierPalette, L: StudioLayout) {
     val z2 = 1.3f
     val front = listOf(L.p(xf, yTop, z1), L.p(xf, yTop, z2), L.p(xf, L.floorY, z2), L.p(xf, L.floorY, z1))
     drawPath(polygon(L.p(xf, yTop, z1), L.p(L.rightX, yTop, z1), L.p(L.rightX, yTop, z2), L.p(xf, yTop, z2)), lerp(p.oak, Color.White, 0.12f))
-    drawPath(polygon(*front.toTypedArray()), Brush.horizontalGradient(listOf(lerp(p.oak, Color.Black, 0.15f), p.oak), front[0].x, front[1].x))
+    drawPath(polygon(front), Brush.horizontalGradient(listOf(lerp(p.oak, Color.Black, 0.15f), p.oak), front[0].x, front[1].x))
     val line = p.oakDark
     for (k in 1..2) {
         val y = yTop + (L.floorY - yTop) * k / 3f
@@ -657,10 +663,10 @@ private fun DrawScope.drawMug(L: StudioLayout) {
 private fun DrawScope.drawPaper(L: StudioLayout) {
     val under = listOf(L.at(0.478f - 0.15f, 0.30f + 0.24f), L.at(0.478f + 0.15f, 0.30f + 0.24f + 0.03f), L.at(0.478f + 0.15f, 0.30f - 0.24f + 0.03f), L.at(0.478f - 0.15f, 0.30f - 0.24f))
     val off = L.scale(2f) * 0.008f
-    drawPath(polygon(*under.map { Offset(it.x + off * 0.3f, it.y + off) }.toTypedArray()), Color.Black.copy(alpha = 0.10f))
-    drawPath(polygon(*under.toTypedArray()), Color(0xFFEFE9DE))
+    drawPath(polygon(under.map { Offset(it.x + off * 0.3f, it.y + off) }), Color.Black.copy(alpha = 0.10f))
+    drawPath(polygon(under), Color(0xFFEFE9DE))
     val top = L.paper
-    drawPath(polygon(*top.toTypedArray()), Color(0xFFFFFDF8))
+    drawPath(polygon(top), Color(0xFFFFFDF8))
     val c = mix(top[0], top[2], 0.5f)
     val sc = L.scale(2f)
     val pencil = Color(0xFF7A746B).copy(alpha = 0.45f)
