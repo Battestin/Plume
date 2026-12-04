@@ -47,8 +47,8 @@ fun SaturationValueSquare(hue: Float, sat: Float, value: Float, onChange: (Float
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(1.6f)
-            .clip(RoundedCornerShape(14.dp))
+            .aspectRatio(2.2f)
+            .clip(RoundedCornerShape(12.dp))
             .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -155,12 +155,12 @@ fun HueTriangle(
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .widthIn(max = 320.dp)
+                .widthIn(max = 230.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) {
-                    val ring = 26.dp.toPx()
+                    val ring = 22.dp.toPx()
                     val gap = 8.dp.toPx()
                     awaitEachGesture {
                         val g = TriangleGeometry(Size(size.width.toFloat(), size.height.toFloat()), ring, gap)
@@ -185,7 +185,7 @@ fun HueTriangle(
                 },
         ) {
             Canvas(Modifier.matchParentSize()) {
-                val g = TriangleGeometry(size, 26.dp.toPx(), 8.dp.toPx())
+                val g = TriangleGeometry(size, 22.dp.toPx(), 8.dp.toPx())
                 val c = Offset(g.cx, g.cy)
                 // Hue ring
                 val hues = (0..6).map { Color(hueColor(it * 60f % 360f)) }

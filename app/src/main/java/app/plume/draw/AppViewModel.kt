@@ -199,6 +199,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (saving) return
         viewModelScope.launch {
             c.applyTransform()
+            c.applyGradient()
             save(c)
             autosaveJob?.cancel()
             editor = null
@@ -317,6 +318,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val old = editor ?: return
         viewModelScope.launch {
             old.applyTransform()
+            old.applyGradient()
             save(old, force = true)
             val src = old.doc
             val newDoc = withContext(Dispatchers.Default) {

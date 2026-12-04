@@ -99,35 +99,7 @@ fun BrushEditorPanel(c: EditorController, modifier: Modifier = Modifier) {
             VSpace(8.dp)
             TryPad(b, c.primaryColor)
 
-            SectionLabel(stringResource(R.string.category))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BrushCategory.entries.forEach { cat ->
-                    FilterChip(selected = b.category == cat, onClick = { update(b.copy(category = cat)) }, label = { Text(stringResource(cat.labelRes)) })
-                }
-            }
-
-            SectionLabel(stringResource(R.string.tip_shape))
-            SegmentedChoice(BrushTip.entries, b.tip, { stringResource(it.labelRes) }, { update(b.copy(tip = it)) })
-            LabeledSlider(stringResource(R.string.default_size), sizeToSlider(b.size), { update(b.copy(size = sliderToSize(it))) }, 0f..1f, sizeLabel(b.size))
-            LabeledSlider(stringResource(R.string.hardness), b.hardness, { update(b.copy(hardness = it)) }, 0f..1f, pct(b.hardness))
-
-            SectionLabel(stringResource(R.string.stroke))
-            LabeledSlider(stringResource(R.string.opacity), b.opacity, { update(b.copy(opacity = it)) }, 0.01f..1f, pct(b.opacity))
-            LabeledSlider(stringResource(R.string.flow), b.flow, { update(b.copy(flow = it)) }, 0.02f..1f, pct(b.flow))
-            LabeledSlider(stringResource(R.string.spacing), b.spacing, { update(b.copy(spacing = it)) }, 0.02f..1f, pct(b.spacing))
-            LabeledSlider(stringResource(R.string.scatter), b.scatter, { update(b.copy(scatter = it)) }, 0f..0.5f, pct(b.scatter * 2))
-            LabeledSlider(
-                stringResource(R.string.stabilizer), b.stabilizer.toFloat(), { update(b.copy(stabilizer = it.roundToInt())) }, 0f..10f,
-                if (b.stabilizer == 0) stringResource(R.string.off) else "${b.stabilizer}", steps = 9,
-            )
-
-            SectionLabel(stringResource(R.string.pen_pressure))
-            OptionRow(Icons.Outlined.LineWeight, stringResource(R.string.pressure_size), stringResource(R.string.pressure_size_desc), b.pressureSize, { update(b.copy(pressureSize = it)) })
-            if (b.pressureSize) {
-                LabeledSlider(stringResource(R.string.thinnest), b.minSizeRatio, { update(b.copy(minSizeRatio = it)) }, 0.01f..1f, pct(b.minSizeRatio))
-            }
-            OptionRow(Icons.Outlined.Gesture, stringResource(R.string.pressure_opacity), stringResource(R.string.pressure_opacity_desc), b.pressureOpacity, { update(b.copy(pressureOpacity = it)) })
-            OptionRow(Icons.Outlined.BlurOn, stringResource(R.string.smooth_edges), stringResource(R.string.smooth_edges_desc), b.antialias, { update(b.copy(antialias = it)) })
+            BrushSettingsFields(b, ::update)
 
             VSpace(12.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,6 +125,43 @@ fun BrushEditorPanel(c: EditorController, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+
+/** Every setting of a brush (shape, stroke, pressure). Shared by the editor panel and the brush bench. */
+@Composable
+fun BrushSettingsFields(b: Brush, update: (Brush) -> Unit) {
+    Column {
+        SectionLabel(stringResource(R.string.category))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BrushCategory.entries.forEach { cat ->
+                FilterChip(selected = b.category == cat, onClick = { update(b.copy(category = cat)) }, label = { Text(stringResource(cat.labelRes)) })
+            }
+        }
+
+        SectionLabel(stringResource(R.string.tip_shape))
+        SegmentedChoice(BrushTip.entries, b.tip, { stringResource(it.labelRes) }, { update(b.copy(tip = it)) })
+        LabeledSlider(stringResource(R.string.default_size), sizeToSlider(b.size), { update(b.copy(size = sliderToSize(it))) }, 0f..1f, sizeLabel(b.size))
+        LabeledSlider(stringResource(R.string.hardness), b.hardness, { update(b.copy(hardness = it)) }, 0f..1f, pct(b.hardness))
+
+        SectionLabel(stringResource(R.string.stroke))
+        LabeledSlider(stringResource(R.string.opacity), b.opacity, { update(b.copy(opacity = it)) }, 0.01f..1f, pct(b.opacity))
+        LabeledSlider(stringResource(R.string.flow), b.flow, { update(b.copy(flow = it)) }, 0.02f..1f, pct(b.flow))
+        LabeledSlider(stringResource(R.string.spacing), b.spacing, { update(b.copy(spacing = it)) }, 0.02f..1f, pct(b.spacing))
+        LabeledSlider(stringResource(R.string.scatter), b.scatter, { update(b.copy(scatter = it)) }, 0f..0.5f, pct(b.scatter * 2))
+        LabeledSlider(
+            stringResource(R.string.stabilizer), b.stabilizer.toFloat(), { update(b.copy(stabilizer = it.roundToInt())) }, 0f..10f,
+            if (b.stabilizer == 0) stringResource(R.string.off) else "${b.stabilizer}", steps = 9,
+        )
+
+        SectionLabel(stringResource(R.string.pen_pressure))
+        OptionRow(Icons.Outlined.LineWeight, stringResource(R.string.pressure_size), stringResource(R.string.pressure_size_desc), b.pressureSize, { update(b.copy(pressureSize = it)) })
+        if (b.pressureSize) {
+            LabeledSlider(stringResource(R.string.thinnest), b.minSizeRatio, { update(b.copy(minSizeRatio = it)) }, 0.01f..1f, pct(b.minSizeRatio))
+        }
+        OptionRow(Icons.Outlined.Gesture, stringResource(R.string.pressure_opacity), stringResource(R.string.pressure_opacity_desc), b.pressureOpacity, { update(b.copy(pressureOpacity = it)) })
+        OptionRow(Icons.Outlined.BlurOn, stringResource(R.string.smooth_edges), stringResource(R.string.smooth_edges_desc), b.antialias, { update(b.copy(antialias = it)) })
     }
 }
 

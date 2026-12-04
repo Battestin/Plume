@@ -50,6 +50,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
@@ -139,7 +144,6 @@ import app.plume.draw.engine.StartLayers
 import app.plume.draw.ui.atelier.AtelierPalette
 import app.plume.draw.ui.editor.LabeledSwitch
 import app.plume.draw.ui.editor.RenameDialog
-import app.plume.draw.ui.editor.SectionLabel
 import app.plume.draw.ui.editor.SegmentedChoice
 import app.plume.draw.ui.editor.rememberHaptic
 import kotlinx.coroutines.Dispatchers
@@ -268,6 +272,7 @@ fun NewCanvasScreen(
     var photoUse by rememberSaveable { mutableStateOf(PhotoUse.LAYER) }
     var photoFailed by remember { mutableStateOf(false) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    var layersOpen by rememberSaveable { mutableStateOf(false) }
     var savingPreset by remember { mutableStateOf(false) }
 
     fun setSize(nw: Int, nh: Int) {
@@ -354,209 +359,206 @@ fun NewCanvasScreen(
                     )
                 }
                 val form: @Composable ColumnScope.() -> Unit = {
+                    // The main choices first (name and size), then the rest grouped by topic.
                     OutlinedTextField(
                         name, { name = it.take(60) }, label = { Text(stringResource(R.string.name)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                        modifier = Modifier.fillMaxWidth().keepAboveKeyboard(),
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).keepAboveKeyboard(),
                     )
 
-                    SectionLabel(stringResource(R.string.canvas_size))
-                    PresetStrip(
-                        w = w, h = h,
-                        onPick = { pr -> unit = SizeUnit.PX; dpi = pr.dpi; setSize(pr.w, pr.h) },
-                        onPickMine = { applyPreset(it.spec) },
-                    )
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            tw,
-                            { v ->
-                                tw = v.filter { it.isDigit() || it == '.' || it == ',' }.take(7)
-                                parse(tw)?.let { value ->
-                                    val nw = unit.toPx(value, dpi)
-                                    if (lock && w > 0) { h = (nw * h / w.toFloat()).roundToInt(); th = format(unit, h, dpi) }
-                                    w = nw
-                                }
-                            },
-                            label = { Text(stringResource(R.string.width)) }, singleLine = true,
-                            suffix = { Text(stringResource(unit.labelRes)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                            modifier = Modifier.weight(1f).keepAboveKeyboard(),
+                    FormCard(stringResource(R.string.canvas_size), Icons.Outlined.AspectRatio) {
+                        PresetStrip(
+                            w = w, h = h,
+                            onPick = { pr -> unit = SizeUnit.PX; dpi = pr.dpi; setSize(pr.w, pr.h) },
+                            onPickMine = { applyPreset(it.spec) },
                         )
-                        IconToggleButton(checked = lock, onCheckedChange = { lock = it }) {
-                            Icon(
-                                if (lock) Icons.Outlined.Link else Icons.Outlined.LinkOff,
-                                contentDescription = stringResource(R.string.keep_proportions),
-                                tint = if (lock) scheme.primary else scheme.onSurfaceVariant,
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                tw,
+                                { v ->
+                                    tw = v.filter { it.isDigit() || it == '.' || it == ',' }.take(7)
+                                    parse(tw)?.let { value ->
+                                        val nw = unit.toPx(value, dpi)
+                                        if (lock && w > 0) { h = (nw * h / w.toFloat()).roundToInt(); th = format(unit, h, dpi) }
+                                        w = nw
+                                    }
+                                },
+                                label = { Text(stringResource(R.string.width)) }, singleLine = true,
+                                suffix = { Text(stringResource(unit.labelRes)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                                modifier = Modifier.weight(1f).keepAboveKeyboard(),
                             )
-                        }
-                        OutlinedTextField(
-                            th,
-                            { v ->
-                                th = v.filter { it.isDigit() || it == '.' || it == ',' }.take(7)
-                                parse(th)?.let { value ->
-                                    val nh = unit.toPx(value, dpi)
-                                    if (lock && h > 0) { w = (nh * w / h.toFloat()).roundToInt(); tw = format(unit, w, dpi) }
-                                    h = nh
-                                }
-                            },
-                            label = { Text(stringResource(R.string.height)) }, singleLine = true,
-                            suffix = { Text(stringResource(unit.labelRes)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                            modifier = Modifier.weight(1f).keepAboveKeyboard(),
-                        )
-                        IconButton(onClick = { setSize(h, w) }) {
-                            Icon(Icons.Outlined.SwapHoriz, contentDescription = stringResource(R.string.swap_orientation))
-                        }
-                    }
-                    if (!valid) {
-                        Text(stringResource(R.string.size_limits, ProjectIO.MAX_SIDE), color = scheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                    SegmentedChoice(SizeUnit.entries, unit, { stringResource(it.labelRes) }, { setUnit(it) }, Modifier.padding(top = 8.dp))
-                    Text(stringResource(R.string.resolution), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(72, 150, 300, 600).forEach { d ->
-                            FilterChip(selected = dpi == d, onClick = { setDpi(d) }, label = { Text(stringResource(R.string.dpi_value, d)) })
-                        }
-                    }
-                    Text(
-                        stringResource(
-                            R.string.print_size,
-                            format(SizeUnit.CM, w, dpi), format(SizeUnit.CM, h, dpi),
-                            format(SizeUnit.IN, w, dpi), format(SizeUnit.IN, h, dpi), dpi,
-                        ),
-                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-                    )
-
-                    SectionLabel(stringResource(R.string.paper))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PaperType.entries.forEach { t ->
-                            FilterChip(
-                                selected = paper == t, onClick = { paper = t },
-                                label = { Text(stringResource(t.labelRes)) },
-                                leadingIcon = { PaperDot(t, paperColor) },
-                            )
-                        }
-                    }
-                    AnimatedVisibility(paper == PaperType.COLOR) {
-                        Column {
-                            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                paperSwatches.forEach { c ->
-                                    val sel = c == paperColor
-                                    Box(
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(c))
-                                            .border(if (sel) 3.dp else 1.dp, if (sel) scheme.primary else scheme.outlineVariant, CircleShape)
-                                            .semantics { selected = sel; contentDescription = "#%06X".format(c and 0xFFFFFF) }
-                                            .clickable(role = Role.RadioButton) { paperColor = c; hex = "" },
-                                    )
-                                }
+                            IconToggleButton(checked = lock, onCheckedChange = { lock = it }) {
+                                Icon(
+                                    if (lock) Icons.Outlined.Link else Icons.Outlined.LinkOff,
+                                    contentDescription = stringResource(R.string.keep_proportions),
+                                    tint = if (lock) scheme.primary else scheme.onSurfaceVariant,
+                                )
                             }
                             OutlinedTextField(
-                                hex,
+                                th,
                                 { v ->
-                                    hex = v.filter { it.isLetterOrDigit() }.take(6).uppercase()
-                                    if (hex.length == 6) hex.toIntOrNull(16)?.let { paperColor = it or 0xFF000000.toInt() }
+                                    th = v.filter { it.isDigit() || it == '.' || it == ',' }.take(7)
+                                    parse(th)?.let { value ->
+                                        val nh = unit.toPx(value, dpi)
+                                        if (lock && h > 0) { w = (nh * w / h.toFloat()).roundToInt(); tw = format(unit, w, dpi) }
+                                        h = nh
+                                    }
                                 },
-                                label = { Text(stringResource(R.string.hex_color)) }, prefix = { Text("#") }, singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                label = { Text(stringResource(R.string.height)) }, singleLine = true,
+                                suffix = { Text(stringResource(unit.labelRes)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                                modifier = Modifier.width(200.dp).keepAboveKeyboard(),
+                                modifier = Modifier.weight(1f).keepAboveKeyboard(),
                             )
-                        }
-                    }
-                    Text(stringResource(R.string.paper_texture), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                    TexturePicker(texture) { texture = it }
-                    if (texture != PaperTexture.NONE) {
-                        LabeledSwitch(stringResource(R.string.texture_over_drawing), textureOver, { textureOver = it })
-                        Text(stringResource(R.string.texture_over_drawing_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    }
-                    Text(stringResource(R.string.paper_lines), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                    SegmentedChoice(PaperLines.entries, lines, { stringResource(it.labelRes) }, { lines = it })
-                    if (lines != PaperLines.NONE) {
-                        Text(stringResource(R.string.paper_lines_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                    }
-
-                    SectionLabel(stringResource(R.string.start_from_photo))
-                    if (photo == null) {
-                        OutlinedButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null)
-                            Text(stringResource(R.string.choose_photo), modifier = Modifier.padding(start = 8.dp))
-                        }
-                        if (photoFailed) Text(stringResource(R.string.msg_import_failed), color = scheme.error, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(scheme.surfaceVariant)) {
-                                photoThumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
-                            }
-                            Text(
-                                stringResource(R.string.photo_sets_size), style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                            )
-                            IconButton(onClick = { photo = null; photoThumb = null }) {
-                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.remove_photo))
+                            IconButton(onClick = { setSize(h, w) }) {
+                                Icon(Icons.Outlined.SwapHoriz, contentDescription = stringResource(R.string.swap_orientation))
                             }
                         }
-                        SegmentedChoice(PhotoUse.entries, photoUse, { stringResource(it.labelRes) }, { photoUse = it }, Modifier.padding(top = 8.dp))
+                        if (!valid) {
+                            Text(stringResource(R.string.size_limits, ProjectIO.MAX_SIDE), color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                        SegmentedChoice(SizeUnit.entries, unit, { stringResource(it.labelRes) }, { setUnit(it) }, Modifier.padding(top = 8.dp))
                     }
 
-                    // Advanced options, folded away by default.
-                    val turn by animateFloatAsState(if (advanced) 180f else 0f, label = "adv")
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.advanced)) { advanced = !advanced }
-                            .semantics { stateDescription = context.getString(if (advanced) R.string.expanded else R.string.collapsed) }
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    FormCard(stringResource(R.string.paper), Icons.Outlined.Description) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PaperType.entries.forEach { t ->
+                                FilterChip(
+                                    selected = paper == t, onClick = { paper = t },
+                                    label = { Text(stringResource(t.labelRes)) },
+                                    leadingIcon = { PaperDot(t, paperColor) },
+                                )
+                            }
+                        }
+                        AnimatedVisibility(paper == PaperType.COLOR) {
+                            Column {
+                                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    paperSwatches.forEach { c ->
+                                        val sel = c == paperColor
+                                        Box(
+                                            Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(c))
+                                                .border(if (sel) 3.dp else 1.dp, if (sel) scheme.primary else scheme.outlineVariant, CircleShape)
+                                                .semantics { selected = sel; contentDescription = "#%06X".format(c and 0xFFFFFF) }
+                                                .clickable(role = Role.RadioButton) { paperColor = c; hex = "" },
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    hex,
+                                    { v ->
+                                        hex = v.filter { it.isLetterOrDigit() }.take(6).uppercase()
+                                        if (hex.length == 6) hex.toIntOrNull(16)?.let { paperColor = it or 0xFF000000.toInt() }
+                                    },
+                                    label = { Text(stringResource(R.string.hex_color)) }, prefix = { Text("#") }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                                    modifier = Modifier.width(200.dp).keepAboveKeyboard(),
+                                )
+                            }
+                        }
+                        CardLabel(stringResource(R.string.paper_texture))
+                        TexturePicker(texture) { texture = it }
+                        if (texture != PaperTexture.NONE) {
+                            LabeledSwitch(stringResource(R.string.texture_over_drawing), textureOver, { textureOver = it })
+                            Text(stringResource(R.string.texture_over_drawing_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
+                        CardLabel(stringResource(R.string.paper_lines))
+                        SegmentedChoice(PaperLines.entries, lines, { stringResource(it.labelRes) }, { lines = it })
+                        if (lines != PaperLines.NONE) {
+                            Text(stringResource(R.string.paper_lines_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+
+                    FormCard(stringResource(R.string.start_from_photo), Icons.Outlined.AddPhotoAlternate) {
+                        if (photo == null) {
+                            OutlinedButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null)
+                                Text(stringResource(R.string.choose_photo), modifier = Modifier.padding(start = 8.dp))
+                            }
+                            if (photoFailed) Text(stringResource(R.string.msg_import_failed), color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(scheme.surfaceVariant)) {
+                                    photoThumb?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                                }
+                                Text(
+                                    stringResource(R.string.photo_sets_size), style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                                )
+                                IconButton(onClick = { photo = null; photoThumb = null }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.remove_photo))
+                                }
+                            }
+                            SegmentedChoice(PhotoUse.entries, photoUse, { stringResource(it.labelRes) }, { photoUse = it }, Modifier.padding(top = 8.dp))
+                        }
+                    }
+
+                    FormCard(
+                        stringResource(R.string.section_layers_recording), Icons.Outlined.Layers,
+                        summary = stringResource(startLayers.labelRes),
+                        expanded = layersOpen, onToggle = { layersOpen = !layersOpen },
                     ) {
-                        Text(stringResource(R.string.advanced), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
-                    }
-                    AnimatedVisibility(advanced) {
-                        Column {
-                            Text(stringResource(R.string.color_space), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
-                            SegmentedChoice(listOf(false, true), wideColor, { stringResource(if (it) R.string.color_p3 else R.string.color_srgb) }, { wideColor = it })
-                            Text(stringResource(R.string.color_p3_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-
-                            Text(stringResource(R.string.starting_layers), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
-                            // A list rather than buttons side by side, so longer names are never cut short.
-                            StartLayers.entries.forEach { option ->
-                                val chosen = startLayers == option
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .selectable(selected = chosen, role = Role.RadioButton) { startLayers = option }
-                                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    RadioButton(selected = chosen, onClick = null)
-                                    Text(stringResource(option.labelRes), modifier = Modifier.padding(start = 12.dp))
-                                }
-                            }
-                            if (startLayers == StartLayers.CUSTOM) {
-                                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { layerCount = (layerCount - 1).coerceAtLeast(1) }, enabled = layerCount > 1) {
-                                        Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.fewer_layers))
-                                    }
-                                    Text(stringResource(R.string.layers_count, layerCount), modifier = Modifier.width(96.dp), fontWeight = FontWeight.Medium)
-                                    IconButton(onClick = { layerCount = (layerCount + 1).coerceAtMost(8) }, enabled = layerCount < 8) {
-                                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.more_layers))
-                                    }
-                                }
-                            }
-                            LabeledSwitch(stringResource(R.string.timelapse_this), timelapse, { timelapse = it }, Modifier.padding(top = 8.dp))
-                            OutlinedButton(onClick = { savingPreset = true }, enabled = valid, modifier = Modifier.padding(top = 8.dp)) {
-                                Icon(Icons.Outlined.BookmarkAdd, contentDescription = null)
-                                Text(stringResource(R.string.save_as_my_size), modifier = Modifier.padding(start = 8.dp))
+                        // A list rather than buttons side by side, so longer names are never cut short.
+                        StartLayers.entries.forEach { option ->
+                            val chosen = startLayers == option
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .selectable(selected = chosen, role = Role.RadioButton) { startLayers = option }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = chosen, onClick = null)
+                                Text(stringResource(option.labelRes), modifier = Modifier.padding(start = 12.dp))
                             }
                         }
+                        if (startLayers == StartLayers.CUSTOM) {
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { layerCount = (layerCount - 1).coerceAtLeast(1) }, enabled = layerCount > 1) {
+                                    Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.fewer_layers))
+                                }
+                                Text(stringResource(R.string.layers_count, layerCount), modifier = Modifier.width(96.dp), fontWeight = FontWeight.Medium)
+                                IconButton(onClick = { layerCount = (layerCount + 1).coerceAtMost(8) }, enabled = layerCount < 8) {
+                                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.more_layers))
+                                }
+                            }
+                        }
+                        LabeledSwitch(stringResource(R.string.timelapse_this), timelapse, { timelapse = it }, Modifier.padding(top = 8.dp))
+                    }
+
+                    FormCard(
+                        stringResource(R.string.section_print_color), Icons.Outlined.Print,
+                        summary = stringResource(R.string.dpi_value, dpi) + " · " + stringResource(if (wideColor) R.string.color_p3 else R.string.color_srgb),
+                        expanded = advanced, onToggle = { advanced = !advanced },
+                    ) {
+                        CardLabel(stringResource(R.string.resolution))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(72, 150, 300, 600).forEach { d ->
+                                FilterChip(selected = dpi == d, onClick = { setDpi(d) }, label = { Text(stringResource(R.string.dpi_value, d)) })
+                            }
+                        }
+                        Text(
+                            stringResource(
+                                R.string.print_size,
+                                format(SizeUnit.CM, w, dpi), format(SizeUnit.CM, h, dpi),
+                                format(SizeUnit.IN, w, dpi), format(SizeUnit.IN, h, dpi), dpi,
+                            ),
+                            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                        )
+                        CardLabel(stringResource(R.string.color_space))
+                        SegmentedChoice(listOf(false, true), wideColor, { stringResource(if (it) R.string.color_p3 else R.string.color_srgb) }, { wideColor = it })
+                        Text(stringResource(R.string.color_p3_desc), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    }
+
+                    OutlinedButton(onClick = { savingPreset = true }, enabled = valid, modifier = Modifier.padding(top = 12.dp)) {
+                        Icon(Icons.Outlined.BookmarkAdd, contentDescription = null)
+                        Text(stringResource(R.string.save_as_my_size), modifier = Modifier.padding(start = 8.dp))
                     }
                     Spacer(Modifier.height(24.dp))
                 }
@@ -587,6 +589,65 @@ fun NewCanvasScreen(
         RenameDialog(stringResource(R.string.save_as_my_size), "$w × $h", onDismiss = { savingPreset = false }) {
             CanvasPresetStore.add(spec(it.trim().ifBlank { "$w × $h" }))
             savingPreset = false
+        }
+    }
+}
+
+/** A small heading inside a card. */
+@Composable
+private fun CardLabel(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+    )
+}
+
+/**
+ * A group of related options on a soft card. With [onToggle] it folds away, showing a
+ * one-line [summary] of the current choice while closed.
+ */
+@Composable
+private fun FormCard(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    summary: String? = null,
+    expanded: Boolean = true,
+    onToggle: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    ) {
+        Column(Modifier.animateContentSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            val header = Modifier
+                .fillMaxWidth()
+                .let { m ->
+                    if (onToggle == null) m else m
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button, onClickLabel = title) { onToggle() }
+                        .semantics { stateDescription = context.getString(if (expanded) R.string.expanded else R.string.collapsed) }
+                }
+                .padding(vertical = 4.dp)
+            Row(header, verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    if (onToggle != null && !expanded && summary != null) {
+                        Text(summary, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+                if (onToggle != null) {
+                    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "card")
+                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
+                }
+            }
+            if (expanded) {
+                Column(Modifier.padding(top = 6.dp), content = content)
+            }
         }
     }
 }
@@ -763,6 +824,9 @@ private fun CanvasSizer(
                         down.consume()
                         val w0 = cw
                         val h0 = ch
+                        // The proportion currently held; it is let go only past a wider margin,
+                        // so common proportions are easy to find and to keep.
+                        var held: Float? = null
                         drag(down.id) { change ->
                             change.consume()
                             val dx = abs(change.position.x - center.x) * 2f / scale
@@ -778,15 +842,24 @@ private fun CanvasSizer(
                                 nw = dx.coerceIn(64f, maxSide.toFloat())
                                 nh = dy.coerceIn(64f, maxSide.toFloat())
                                 val r = nw / nh
-                                val hit = snapRatios.firstOrNull { abs(r - it.first) / it.first < 0.025f }?.first
-                                    ?: snapRatios.firstOrNull { abs(r - 1f / it.first) * it.first < 0.025f }?.let { 1f / it.first }
+                                fun near(target: Float, margin: Float) = abs(r - target) / target < margin
+                                val keep = held?.takeIf { near(it, 0.09f) }
+                                val hit = keep
+                                    ?: snapRatios.firstOrNull { near(it.first, 0.06f) }?.first
+                                    ?: snapRatios.firstOrNull { near(1f / it.first, 0.06f) }?.let { 1f / it.first }
+                                held = hit
                                 if (hit != null) nh = nw / hit
                                 val name = hit?.let { "$it" }
                                 if (name != snapped) { snapped = name; if (name != null) haptic() }
                             }
                             val rw = ((nw / 10f).roundToInt() * 10).coerceIn(16, maxSide)
-                            val rh = if (lock) (rw * h0 / w0.toFloat()).roundToInt().coerceIn(16, maxSide)
-                            else ((nh / 10f).roundToInt() * 10).coerceIn(16, maxSide)
+                            val heldRatio = held
+                            val rh = when {
+                                lock -> (rw * h0 / w0.toFloat()).roundToInt().coerceIn(16, maxSide)
+                                // Exactly the proportion, so its name shows (not rounded off it).
+                                heldRatio != null -> (rw / heldRatio).roundToInt().coerceIn(16, maxSide)
+                                else -> ((nh / 10f).roundToInt() * 10).coerceIn(16, maxSide)
+                            }
                             resize(rw, rh)
                         }
                         snapped = null

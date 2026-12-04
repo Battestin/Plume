@@ -1,4 +1,4 @@
-# Plume — drawing app for Android (v0.5.1)
+# Plume — drawing app for Android (v0.6.0)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 
@@ -32,7 +32,8 @@ This code has not been compiled yet. If the first build shows errors, copy the m
 | Transform | Free (move, scale, rotate), Perspective (drag each corner) and Mesh (bend with a 5×5 grid of points); flip horizontal/vertical, rotate 90°, apply or cancel; works on the selection or the whole layer |
 | Assist | Symmetry (left-right, top-bottom, four-way, radial 2–16); straight-line ruler with 15° snap; parallel-line ruler |
 | Canvas | Pinch zoom, pan, rotate (snaps level near 0°); two-finger tap undo, three-finger tap redo; palm rejection while the stylus draws; "stylus only" mode; flip view; fit to screen; brush cursor on stylus hover; button and tool names on stylus or mouse hover |
-| Atelier | Illustrated backyard studio as the home screen (spring afternoon by day, summer night in dark mode, or the season of your region); tap the wall for the framed gallery, the easel for a new canvas, and the window for the garden outside; only the things themselves react to a tap |
+| Atelier | Two illustrated home screens, chosen in Settings (spring afternoon by day, summer night in dark mode, or the season of your region). Classic atelier (default): tap the wall of works for the gallery, the easel for a new canvas, the window for the garden. Glass studio, seen from the chair at the work table: the paper starts a new canvas, the paints open the brush bench, the easel continues the latest artwork, the crate under the table opens the gallery. Only the things themselves react to a tap; small labels say what each does |
+| Brush bench | A workbench of its own to try, create and adjust brushes and colors on a sheet of paper |
 | New canvas | Drag the corners to resize; size in px, mm, cm or in at 72–600 DPI; presets and saved sizes; white, cream, transparent, colored or kraft paper; paper textures (fine grain, cold-press watercolor, linen canvas, kraft), optionally also over the drawing; lined, grid or dotted paper; start from a photo; starting layers; Display P3 wide color; time-lapse per artwork |
 | Copying | Reference window (floating or split), light table to trace the reference over the canvas, matching labeled copy grid on the canvas and the reference |
 | Files | Autosave when leaving or switching apps and every 2 minutes; export PNG/JPG to Pictures/Plume; share; import an image as a layer; save and open whole projects as .plume files |
@@ -66,7 +67,8 @@ app/src/main/java/app/plume/draw/
     ProjectIO.kt           project files, PNG export, image import
     CanvasSpec.kt          new-canvas options, paper, starting layers, saved sizes
   ui/editor/               canvas view, controller, toolbar, panels
-  ui/atelier/              the illustrated atelier scene, the garden outside, palettes and seasons
+  ui/atelier/              the two illustrated home scenes (classic atelier, glass studio), the garden outside, palettes and seasons
+  ui/bench/                the brush bench
   ui/hints/                names shown on stylus or mouse hover
   ui/gallery/              atelier home, gallery wall, new-canvas screen
   ui/theme/                colors (light and dark)

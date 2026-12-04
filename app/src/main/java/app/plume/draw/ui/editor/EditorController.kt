@@ -323,6 +323,7 @@ class EditorController(
     fun selectTool(t: Tool) {
         if (t == tool) return
         if (tool == Tool.TRANSFORM) applyTransform()
+        if (gradientEditing) applyGradient()
         if (t == Tool.EYEDROPPER || t == Tool.TRANSFORM) previousTool = tool
         tool = t
         if (t == Tool.TRANSFORM) beginTransform()
@@ -552,7 +553,7 @@ class EditorController(
             Tool.BRUSH -> startBrushStroke(x, y, pressure)
             Tool.SMUDGE -> startSmudge(x, y)
             Tool.TEXT -> true
-            Tool.GRADIENT -> startGradient(x, y)
+            Tool.GRADIENT -> startGradient(x, y, handleRadius)
             Tool.EYEDROPPER -> { pickColor(x, y); true }
             Tool.LASSO -> {
                 lassoPath = Path().apply { moveTo(x, y) }
@@ -577,7 +578,7 @@ class EditorController(
             }
             Tool.SMUDGE -> smudgeTo(x, y)
             Tool.TEXT -> Unit
-            Tool.GRADIENT -> if (strokeActive) drawGradient(x, y)
+            Tool.GRADIENT -> dragGradient(x, y)
             Tool.EYEDROPPER -> pickColor(x, y)
             Tool.LASSO -> { lassoPath?.lineTo(x, y); onInvalidate?.invoke() }
             Tool.TRANSFORM -> dragTransform(x, y)
@@ -598,14 +599,7 @@ class EditorController(
             }
             Tool.SMUDGE -> finishSmudge()
             Tool.TEXT -> textRequest = android.graphics.PointF(x, y)
-            Tool.GRADIENT -> if (strokeActive) {
-                if (gradientDragged) commitStroke()
-                else {
-                    // Just a tap: explain instead of filling the canvas.
-                    strokeActive = false
-                    toast(R.string.msg_drag_gradient)
-                }
-            }
+            Tool.GRADIENT -> endGradientDrag()
             Tool.EYEDROPPER -> {
                 pickColor(x, y)
                 rememberColor(primaryColor)
@@ -623,6 +617,8 @@ class EditorController(
     fun pointerCancel() {
         shapeLocked = false
         guideDrag = 0
+        // A gradient being adjusted stays as it is (two fingers only zoom the view).
+        if (gradientEditing) { gradientHandle = 0; return }
         if (strokeErasing) finishStrokeErase()
         if (smudgeSession != null) finishSmudge()
         if (strokeActive) {
@@ -737,37 +733,113 @@ class EditorController(
     }
 
     // ---------- gradient ----------
-    /** True once the finger has moved far enough from the start to make a gradient. */
-    internal var gradientDragged = false
+    // Drag across the canvas to place a gradient. It stays adjustable: drag its two ends,
+    // change the colors or the mode, then Apply (or Cancel). Nothing is drawn by a tap or a
+    // tiny wobble, so the canvas never suddenly changes color.
 
-    internal fun startGradient(x: Float, y: Float): Boolean {
-        editableLayer() ?: return false
-        strokeKind = StrokeKind.GRADIENT
-        gradientStartX = x
-        gradientStartY = y
-        gradientDragged = false
-        strokeActive = true
-        // Nothing is drawn until the finger moves: a tap alone does nothing.
-        strokeBounds.setEmpty()
+    /** True while a placed gradient can still be adjusted (the bar shows Apply / Cancel). */
+    var gradientEditing by mutableStateOf(false)
+        private set
+    internal var gradientEndX = 0f
+    internal var gradientEndY = 0f
+    /** What the pen is dragging: 0 nothing, 1 the start, 2 the end, 3 a new gradient. */
+    internal var gradientHandle = 0
+    /** Shortest gradient, in document pixels, decided at the start of each drag. */
+    private var gradientMinLength = 0f
+
+    internal fun startGradient(x: Float, y: Float, handleRadius: Float): Boolean {
+        if (gradientEditing) {
+            gradientHandle = when {
+                FloatingTransform.distance(gradientEndX, gradientEndY, x, y) <= handleRadius -> 2
+                FloatingTransform.distance(gradientStartX, gradientStartY, x, y) <= handleRadius -> 1
+                else -> 3
+            }
+            if (gradientHandle != 3) return true
+        } else {
+            editableLayer() ?: return false
+            strokeKind = StrokeKind.GRADIENT
+            strokeBounds.setEmpty()
+            gradientHandle = 3
+        }
+        // A new gradient starts here; until the pen has moved a real distance nothing changes.
+        gradientMinLength = handleRadius * 1.5f
+        gradientDragStartX = x
+        gradientDragStartY = y
         return true
     }
 
-    internal fun drawGradient(x: Float, y: Float) {
-        if (!gradientDragged && FloatingTransform.distance(gradientStartX, gradientStartY, x, y) < 4f) return
-        gradientDragged = true
+    private var gradientDragStartX = 0f
+    private var gradientDragStartY = 0f
+
+    internal fun dragGradient(x: Float, y: Float) {
+        when (gradientHandle) {
+            1 -> { gradientStartX = x; gradientStartY = y }
+            2 -> { gradientEndX = x; gradientEndY = y }
+            3 -> {
+                if (FloatingTransform.distance(gradientDragStartX, gradientDragStartY, x, y) < gradientMinLength) return
+                gradientStartX = gradientDragStartX
+                gradientStartY = gradientDragStartY
+                gradientEndX = x
+                gradientEndY = y
+                if (!gradientEditing) {
+                    strokeActive = true
+                    gradientEditing = true
+                }
+            }
+            else -> return
+        }
+        drawGradientPreview()
+    }
+
+    internal fun endGradientDrag() {
+        val wasNew = gradientHandle == 3
+        gradientHandle = 0
+        // Only a tap (or a tiny movement) and nothing placed yet: explain how it works.
+        if (wasNew && !gradientEditing) toast(R.string.msg_drag_gradient)
+        onInvalidate?.invoke()
+    }
+
+    /** Redraws the preview, e.g. after the colors or the mode changed. */
+    fun refreshGradient() {
+        if (gradientEditing) drawGradientPreview()
+    }
+
+    private fun drawGradientPreview() {
         // The gradient covers the selection, or the whole canvas without one.
         val area = Rect(selection?.bounds ?: fullRect)
         if (!area.intersect(fullRect)) return
+        if (FloatingTransform.distance(gradientStartX, gradientStartY, gradientEndX, gradientEndY) < 1f) return
         strokeCanvas.save()
         strokeCanvas.clipRect(area)
         strokeCanvas.drawColor(0, PorterDuff.Mode.CLEAR)
         val end = if (gradientMode == GradientMode.TWO_COLORS) secondaryColor else (primaryColor and 0x00FFFFFF)
-        gradientPaint.shader = LinearGradient(gradientStartX, gradientStartY, x, y, primaryColor, end, Shader.TileMode.CLAMP)
+        gradientPaint.shader = LinearGradient(gradientStartX, gradientStartY, gradientEndX, gradientEndY, primaryColor, end, Shader.TileMode.CLAMP)
         strokeCanvas.drawRect(area, gradientPaint)
         selection?.let { strokeCanvas.drawBitmap(it.mask, 0f, 0f, dstInPaint) }
         strokeCanvas.restore()
         strokeBounds.set(area)
         renderSoon(area)
+        onInvalidate?.invoke()
+    }
+
+    /** Keeps the gradient on the layer (one undo step). */
+    fun applyGradient() {
+        if (!gradientEditing) return
+        gradientEditing = false
+        gradientHandle = 0
+        commitStroke()
+        onInvalidate?.invoke()
+    }
+
+    /** Removes the gradient that was being adjusted. */
+    fun cancelGradient() {
+        if (!gradientEditing) return
+        gradientEditing = false
+        gradientHandle = 0
+        strokeActive = false
+        stroke.clear(strokeBounds)
+        render(Rect(strokeBounds))
+        onInvalidate?.invoke()
     }
 
     private val gradientPaint = Paint()
@@ -1272,6 +1344,7 @@ class EditorController(
     }
 
     fun undo() {
+        if (gradientEditing) { cancelGradient(); return }
         if (strokeActive || busy) return
         if (floating != null) { cancelTransform(); return }
         val e = history.undo(doc, this)

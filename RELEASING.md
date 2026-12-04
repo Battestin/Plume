@@ -11,13 +11,27 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 ## Publish
 
 1. **Releases › Draft a new release**.
-2. **Choose a tag**: type the new tag (for example `v0.5.1`) and pick **Create new tag on publish**.
+2. **Choose a tag**: type the new tag (for example `v0.6.0`) and pick **Create new tag on publish**.
 3. **Target**: `main` (or the exact commit for an older version).
-4. **Release title**: `Plume v0.5.1`.
+4. **Release title**: `Plume v0.6.0`.
 5. Paste the notes, then **Publish release**.
-6. Wait about 5–10 minutes: `plume-v0.5.1.apk` appears under **Assets**.
+6. Wait about 5–10 minutes: `plume-v0.6.0.apk` appears under **Assets**.
 
 ## Release notes
+
+### v0.6.0
+
+**New**
+- Two home screens, chosen in Settings › Home screen. The classic atelier stays the default, now with a wall of works: the latest artworks clipped to a wire grid, each in its own proportions. The new glass studio is seen from your seat at the work table, with the garden all around: the paper on the table starts a new canvas, the paints and brushes open the brush bench, the easel shows and continues your latest artwork, and the crate under the table holds the gallery.
+- Small, quiet labels show what you can tap on the home screen (they can be turned off in Settings).
+- Brush bench: a workbench of its own to try brushes on a sheet of paper, pick colors from paint pots or the color wheel, and create, duplicate and adjust brushes.
+
+**Changed**
+- Gradient: drag to place it, then drag its two ends to adjust it, change colors or mode, and Apply or Cancel. A tap or a tiny movement no longer changes the canvas.
+- New canvas: options are grouped into cards (size, paper, photo, layers and recording, print and color), with the name and size always at the top.
+- Hover names show the tool name and, below it in smaller text, what it does.
+- The color triangle and square are smaller, leaving more room in the color panel.
+- Resizing a new canvas snaps more firmly to common proportions and keeps them exactly.
 
 ### v0.5.1
 

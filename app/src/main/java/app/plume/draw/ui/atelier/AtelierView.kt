@@ -2,6 +2,20 @@ package app.plume.draw.ui.atelier
 
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +38,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -65,90 +78,154 @@ fun rememberSceneClock(running: Boolean): State<Float> {
     return t
 }
 
+/** What each part of the studio is called, for the small labels and for accessibility. */
+class StudioLabels(
+    val table: String,
+    val brushes: String,
+    val easel: String,
+    val crate: String,
+    val window: String,
+    val tableShort: String,
+    val brushesShort: String,
+    val easelShort: String,
+    val crateShort: String,
+)
+
 /**
- * The atelier, drawn to fit the screen under a ceiling band of [topInset] (where the title
- * and buttons sit). Only the things themselves react to a tap: the wall opens the gallery,
- * the easel starts a new canvas and the window shows the garden outside. Each also has an
- * accessible button, and the bar at the top has labeled buttons too, so nothing depends
- * on finding the right spot in the picture.
+ * The studio, drawn to fit the screen; the title bar sits over the glass roof ([topInset]).
+ * Only the things themselves react to a tap: the papers on the table start a new canvas,
+ * the paints and brushes open the brush bench, the easel continues the latest artwork,
+ * the crate under the table opens the gallery, and the glass shows the garden. Small
+ * labels say so, and each also has an accessible button.
  *
- * The room is drawn in two kept layers (behind and in front of the doors), with whatever
- * drifts past the window in between, so only that small part redraws while it moves.
+ * The garden and the room are kept layers; only what drifts past the glass redraws.
  * When [animate] is false (or animations are off in the system), nothing moves at all.
  */
 @Composable
 fun AtelierView(
     p: AtelierPalette,
-    works: List<ImageBitmap?>,
-    galleryLabel: String,
-    easelLabel: String,
-    windowLabel: String,
+    work: ImageBitmap?,
+    crateWorks: List<ImageBitmap?>,
+    labels: StudioLabels,
     topInset: Float,
     animate: Boolean,
-    onOpenGallery: () -> Unit,
+    showLabels: Boolean,
     onNewCanvas: () -> Unit,
+    onBrushes: () -> Unit,
+    onContinue: () -> Unit,
+    onOpenGallery: () -> Unit,
     onOpenWindow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = rememberReduceMotion()
-    val openGallery by rememberUpdatedState(onOpenGallery)
     val newCanvas by rememberUpdatedState(onNewCanvas)
+    val brushes by rememberUpdatedState(onBrushes)
+    val continueWork by rememberUpdatedState(onContinue)
+    val openGallery by rememberUpdatedState(onOpenGallery)
     val openWindow by rememberUpdatedState(onOpenWindow)
+    fun act(t: StudioTarget) = when (t) {
+        StudioTarget.TABLE -> newCanvas()
+        StudioTarget.BRUSHES -> brushes()
+        StudioTarget.EASEL -> continueWork()
+        StudioTarget.CRATE -> openGallery()
+        StudioTarget.GLASS -> openWindow()
+        StudioTarget.NONE -> Unit
+    }
     BoxWithConstraints(modifier) {
-        val fullW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val fullH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
-        // The ceiling never takes more than a fifth of the screen.
-        val top = topInset.coerceIn(0f, fullH * 0.2f)
-        val layout = remember(fullW, fullH, top) { SceneLayout(fullW, fullH - top) }
-        val floor = remember(layout) { buildHerringbone(layout) }
-        var pressed by remember { mutableStateOf(SceneTarget.NONE) }
-        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-            drawCeiling(p, fullW, top)
-            translate(0f, top) { drawAtelierBack(p, layout) }
-        }
+        val w = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val h = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        // The title bar never takes more than a fifth of the screen.
+        val top = topInset.coerceIn(0f, h * 0.2f)
+        val layout = remember(w, h, top) { StudioLayout(w, h, top) }
+        // The canvas on the easel takes the shape of the artwork on it.
+        val aspect = work?.let { it.width / it.height.toFloat().coerceAtLeast(1f) } ?: 0.8f
+        val canvas = remember(layout, aspect) { layout.canvasRect(aspect) }
+        var pressed by remember { mutableStateOf(StudioTarget.NONE) }
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawStudioOutside(p, layout) }
         if (p.drift != Drift.NONE) {
             val time by rememberSceneClock(animate && !reduceMotion)
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) { translate(0f, top) { drawDrift(p, layout, time) } }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawStudioDrift(p, layout, time) }
         }
         Canvas(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer()
-                .pointerInput(layout, top) {
-                    fun target(o: Offset) = layout.hit(Offset(o.x, o.y - top))
+                .pointerInput(layout, canvas) {
                     detectTapGestures(
                         onPress = { o ->
-                            pressed = target(o)
+                            pressed = layout.hit(o, canvas)
                             tryAwaitRelease()
-                            pressed = SceneTarget.NONE
+                            pressed = StudioTarget.NONE
                         },
-                        onTap = { o ->
-                            when (target(o)) {
-                                SceneTarget.EASEL -> newCanvas()
-                                SceneTarget.WALL -> openGallery()
-                                SceneTarget.WINDOW -> openWindow()
-                                SceneTarget.NONE -> Unit
-                            }
-                        },
+                        onTap = { o -> act(layout.hit(o, canvas)) },
                     )
                 },
-        ) { translate(0f, top) { drawAtelierFront(p, layout, floor, works) } }
+        ) { drawStudio(p, layout, canvas, work, crateWorks) }
         // A soft glow on what is being pressed (on its own layer, so the room is not redrawn).
-        if (pressed != SceneTarget.NONE) {
+        if (pressed != StudioTarget.NONE && pressed != StudioTarget.GLASS) {
             Canvas(Modifier.fillMaxSize()) {
-                val glow = when (pressed) {
-                    SceneTarget.EASEL -> layout.easelCanvas
-                    SceneTarget.WINDOW -> layout.door
-                    else -> layout.galleryArea
-                }
-                val c = Offset(glow.center.x, glow.center.y + top)
-                val r = maxOf(glow.width, glow.height) * 0.6f
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), c, r), r, c)
+                val c = layout.labelFor(pressed, canvas)
+                val r = layout.scale(3f) * 0.35f
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), c, r), r, c)
             }
         }
-        SceneButton(layout.galleryArea, top, galleryLabel) { openGallery() }
-        SceneButton(layout.easel, top, easelLabel) { newCanvas() }
-        SceneButton(layout.door, top, windowLabel) { openWindow() }
+        if (showLabels) {
+            SceneHints(
+                p,
+                listOf(
+                    layout.labelFor(StudioTarget.TABLE, canvas) to labels.tableShort,
+                    layout.labelFor(StudioTarget.BRUSHES, canvas) to labels.brushesShort,
+                    layout.labelFor(StudioTarget.EASEL, canvas) to labels.easelShort,
+                    layout.labelFor(StudioTarget.CRATE, canvas) to labels.crateShort,
+                ),
+            )
+        }
+        fun bounds(pts: List<Offset>) = Rect(pts.minOf { it.x }, pts.minOf { it.y }, pts.maxOf { it.x }, pts.maxOf { it.y })
+        val paperArea = bounds(layout.paper)
+        val shelfArea = bounds(layout.shelfArea)
+        SceneButton(paperArea, labels.table) { act(StudioTarget.TABLE) }
+        SceneButton(shelfArea, labels.brushes) { act(StudioTarget.BRUSHES) }
+        SceneButton(canvas, labels.easel) { act(StudioTarget.EASEL) }
+        SceneButton(layout.crate, labels.crate) { act(StudioTarget.CRATE) }
+        SceneButton(Rect(canvas.right, layout.wallTop, layout.cornerX * 0.85f, layout.tableFarY), labels.window) { act(StudioTarget.GLASS) }
+    }
+}
+
+/**
+ * Small, quiet labels on the things that can be tapped. They are only hints: the picture
+ * and the buttons in the title bar work without them. Invisible to screen readers (the
+ * accessible buttons already say the same).
+ */
+@Composable
+internal fun SceneHints(p: AtelierPalette, items: List<Pair<Offset, String>>) {
+    Layout(
+        content = {
+            items.forEach { (_, text) ->
+                Surface(
+                    color = p.placard.copy(alpha = 0.80f),
+                    contentColor = p.ink,
+                    shape = RoundedCornerShape(10.dp),
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.clearAndSetSemantics { },
+                ) {
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(p.oak))
+                        Text(text, fontSize = 11.sp, letterSpacing = 0.3.sp, modifier = Modifier.padding(start = 5.dp), maxLines = 1)
+                    }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(Constraints()) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeables.forEachIndexed { i, pl ->
+                val at = items[i].first
+                val x = (at.x - pl.width / 2f).roundToInt().coerceIn(0, (constraints.maxWidth - pl.width).coerceAtLeast(0))
+                val y = (at.y - pl.height / 2f).roundToInt().coerceIn(0, (constraints.maxHeight - pl.height).coerceAtLeast(0))
+                pl.place(x, y)
+            }
+        }
     }
 }
 
@@ -157,12 +234,12 @@ fun AtelierView(
  * so a tap in the picture is judged only by the shape that was actually touched.
  */
 @Composable
-private fun SceneButton(r: Rect, top: Float, label: String, onSelect: () -> Unit) {
+internal fun SceneButton(r: Rect, label: String, onSelect: () -> Unit) {
     val density = LocalDensity.current
-    val size = with(density) { DpSize(r.width.toDp(), r.height.toDp()) }
+    val size = with(density) { DpSize(r.width.coerceAtLeast(1f).toDp(), r.height.coerceAtLeast(1f).toDp()) }
     Box(
         Modifier
-            .offset { IntOffset(r.left.roundToInt(), (r.top + top).roundToInt()) }
+            .offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
             .size(size)
             .semantics {
                 role = Role.Button

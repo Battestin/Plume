@@ -11,8 +11,8 @@ enum class Drift { NONE, PETALS, LEAVES, SNOW, FIREFLIES }
 
 /**
  * Colors of the atelier for one season, by day (light theme) or by night (dark theme).
- * The room keeps one calm, old-money palette (ivory boiserie, oak parquet, brass, linen);
- * the season shows through the French doors, in the flowers and in the light.
+ * The studio keeps one warm palette (steel and glass, oak shelves, plaster, concrete);
+ * the season shows through the glass, in the garden, the flowers and the light.
  */
 data class AtelierPalette(
     val night: Boolean,
@@ -74,6 +74,23 @@ data class AtelierPalette(
     val ink: Color,
     val inkSoft: Color,
     val placard: Color,
+    // The glass studio: steel frames, plaster, oak shelves, concrete floor
+    val steel: Color = Color(0xFF2E3236),
+    val steelHi: Color = Color(0xFF4A5056),
+    val plaster: Color = Color(0xFFF2EEE7),
+    val plasterShade: Color = Color(0xFFDCD5CA),
+    val oak: Color = Color(0xFFC9A273),
+    val oakDark: Color = Color(0xFF9C7548),
+    val concreteA: Color = Color(0xFFC9C4BB),
+    val concreteB: Color = Color(0xFFB3ADA3),
+    val tableTop: Color = Color(0xFFEFE9DF),
+    val crate: Color = Color(0xFFB98C5A),
+    val crateDark: Color = Color(0xFF8A6239),
+    val leather: Color = Color(0xFF9A6A40),
+    val terracotta: Color = Color(0xFFC0754F),
+    val rugA: Color = Color(0xFFD8CDBB),
+    val rugB: Color = Color(0xFF9C7F66),
+    val rugC: Color = Color(0xFF6F8C8E),
 )
 
 @Composable
@@ -126,6 +143,10 @@ private val nightRoom = dayRoom.copy(
     books = listOf(Color(0xFF2E4238), Color(0xFF5E2828), Color(0xFFA89A82), Color(0xFF26324A)),
     frame = Color(0xFFD4B06A), frameDark = Color(0xFF7E6230), mat = Color(0xFFEDE6D8), canvas = Color(0xFFF2EEE6),
     ink = Color(0xFFF3EADF), inkSoft = Color(0xFFCBBDAA), placard = Color(0xFF3B332C),
+    steel = Color(0xFF1B1E21), steelHi = Color(0xFF33383D), plaster = Color(0xFF6E655A), plasterShade = Color(0xFF544C43),
+    oak = Color(0xFF8E6A45), oakDark = Color(0xFF66492D), concreteA = Color(0xFF5E5850), concreteB = Color(0xFF4C4740),
+    tableTop = Color(0xFFB9AF9F), crate = Color(0xFF7E5E3C), crateDark = Color(0xFF5A4028), leather = Color(0xFF6E4A2C),
+    terracotta = Color(0xFF8E553A), rugA = Color(0xFF8E8474), rugB = Color(0xFF64503F), rugC = Color(0xFF465E60),
 )
 
 /** The palette for a season; the room stays the same, the garden and the details change. */

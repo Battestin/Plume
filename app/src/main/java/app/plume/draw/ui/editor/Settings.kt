@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.plume.draw.AppSettings
+import app.plume.draw.HomeScene
 import app.plume.draw.AtelierSeasonMode
 import app.plume.draw.ColorPickerStyle
 import app.plume.draw.PenButtonAction
@@ -117,7 +119,16 @@ fun SettingsContent(modifier: Modifier = Modifier) {
             onChange = { AppSettings.updateHaptics(it) },
         )
 
+        SectionLabel(stringResource(R.string.home_scene))
+        HomeScenePicker()
         SectionLabel(stringResource(R.string.atelier_seasons))
+        OptionRow(
+            icon = Icons.Outlined.Lightbulb,
+            title = stringResource(R.string.studio_hints),
+            description = stringResource(R.string.studio_hints_desc),
+            checked = AppSettings.studioHints,
+            onChange = { AppSettings.updateStudioHints(it) },
+        )
         SeasonPicker()
 
         SectionLabel(stringResource(R.string.language))
@@ -175,6 +186,33 @@ private fun LanguagePicker() {
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
         )
+    }
+}
+
+/** Which scene the home screen shows. */
+@Composable
+private fun HomeScenePicker() {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        HomeScene.entries.forEach { m ->
+            val selected = AppSettings.homeScene == m
+            val bg by animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent, label = "home")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg)
+                    .selectable(selected = selected, role = Role.RadioButton) { AppSettings.updateHomeScene(m) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(m.labelRes), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(stringResource(m.descRes), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 

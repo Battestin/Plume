@@ -217,6 +217,7 @@ class CanvasView(context: Context) : View(context) {
         }
 
         c.floating?.let { f -> drawTransformBox(canvas, c, f, scale) }
+        if (c.gradientEditing) drawGradientHandles(canvas, c, scale)
 
         canvas.restore()
 
@@ -428,6 +429,30 @@ class CanvasView(context: Context) : View(context) {
         canvas.drawCircle(rot[0], rot[1], r * 1.1f, handlePaint)
         handlePaint.color = accentColor
         canvas.drawCircle(rot[0], rot[1], r * 0.55f, handlePaint)
+    }
+
+    /** The two ends of a gradient being adjusted, joined by a line: drag either end. */
+    private fun drawGradientHandles(canvas: Canvas, c: EditorController, scale: Float) {
+        val r = 10f * density / scale
+        linePaint.color = Color.WHITE
+        linePaint.strokeWidth = 4f * density / scale
+        canvas.drawLine(c.gradientStartX, c.gradientStartY, c.gradientEndX, c.gradientEndY, linePaint)
+        linePaint.color = accentColor
+        linePaint.strokeWidth = 2f * density / scale
+        canvas.drawLine(c.gradientStartX, c.gradientStartY, c.gradientEndX, c.gradientEndY, linePaint)
+        // Each end shows the color it starts or ends with.
+        val endColor = if (c.gradientMode == GradientMode.TWO_COLORS) c.secondaryColor else Color.WHITE
+        for ((x, y, col) in listOf(
+            Triple(c.gradientStartX, c.gradientStartY, c.primaryColor),
+            Triple(c.gradientEndX, c.gradientEndY, endColor),
+        )) {
+            handlePaint.color = accentColor
+            canvas.drawCircle(x, y, r * 1.25f, handlePaint)
+            handlePaint.color = Color.WHITE
+            canvas.drawCircle(x, y, r, handlePaint)
+            handlePaint.color = col or 0xFF000000.toInt()
+            canvas.drawCircle(x, y, r * 0.7f, handlePaint)
+        }
     }
 
     /** 24dp touch radius expressed in document pixels. */

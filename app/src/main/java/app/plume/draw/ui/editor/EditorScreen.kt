@@ -176,12 +176,18 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
         }
     }
 
+    // A gradient being adjusted follows the colors and the mode as they change.
+    LaunchedEffect(c.primaryColor, c.secondaryColor, c.gradientMode) { c.refreshGradient() }
+    // Opening the layers keeps the gradient first, so it lands on the layer it was made for.
+    LaunchedEffect(c.panel) { if (c.panel == Panel.LAYERS) c.applyGradient() }
+
     // Back always does something visible: close the top-most thing first, then leave.
     BackHandler {
         when {
             c.panel == Panel.BRUSH_EDITOR -> c.panel = Panel.BRUSHES
             c.panel != Panel.NONE -> c.panel = Panel.NONE
             c.transformActive -> c.cancelTransform()
+            c.gradientEditing -> c.cancelGradient()
             c.maskTarget -> c.setMaskEditing(false)
             c.focusMode -> c.focusMode = false
             else -> onClose()
@@ -747,7 +753,7 @@ private fun Dock(c: EditorController, wide: Boolean) {
                 toolItems.forEach { item ->
                     ToolButton(
                         item.icon, stringResource(item.tool.labelRes), selected = c.tool == item.tool,
-                        hint = stringResource(item.tool.labelRes) + " · " + stringResource(item.tool.hintRes),
+                        hint = stringResource(item.tool.labelRes) + "\n" + stringResource(item.tool.hintRes),
                     ) {
                         haptic(); c.selectTool(item.tool)
                     }
@@ -834,8 +840,19 @@ private fun ToolOptionsBar(c: EditorController) {
                     Tool.SMUDGE -> SmudgeMode.entries.forEach { m ->
                         ToggleChip(c.smudgeMode == m, stringResource(m.labelRes)) { if (it) c.smudgeMode = m }
                     }
-                    Tool.GRADIENT -> GradientMode.entries.forEach { m ->
-                        ToggleChip(c.gradientMode == m, stringResource(m.labelRes), stringResource(m.hintRes)) { if (it) c.gradientMode = m }
+                    Tool.GRADIENT -> {
+                        GradientMode.entries.forEach { m ->
+                            ToggleChip(c.gradientMode == m, stringResource(m.labelRes), stringResource(m.hintRes)) { if (it) c.gradientMode = m }
+                        }
+                        if (c.gradientEditing) {
+                            Box(Modifier.size(1.dp, 24.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                            TextButton(onClick = { c.cancelGradient() }) {
+                                Icon(Icons.Outlined.Close, contentDescription = null); Text(" " + stringResource(R.string.cancel))
+                            }
+                            FilledTonalButton(onClick = { c.applyGradient() }) {
+                                Icon(Icons.Outlined.Check, contentDescription = null); Text(" " + stringResource(R.string.apply))
+                            }
+                        }
                     }
                     Tool.TRANSFORM -> {
                         TransformMode.entries.forEach { m ->
@@ -884,7 +901,7 @@ private fun ToolOptionsBar(c: EditorController) {
 private fun ToggleChip(on: Boolean, label: String, hint: String? = null, onChange: (Boolean) -> Unit) {
     val haptic = rememberHaptic()
     FilterChip(
-        modifier = Modifier.hoverHint(hint),
+        modifier = Modifier.hoverHint(hint?.let { label + "\n" + it }),
         selected = on,
         onClick = { haptic(); onChange(!on) },
         label = { Text(label) },

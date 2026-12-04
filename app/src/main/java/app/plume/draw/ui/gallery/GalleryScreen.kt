@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.FileOpen
 import app.plume.draw.ATELIER_WALL
+import app.plume.draw.HomeScene
 import app.plume.draw.AppSettings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -25,6 +26,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import app.plume.draw.ui.atelier.GardenView
+import androidx.compose.material.icons.outlined.Brush
+import app.plume.draw.ui.bench.BrushBenchScreen
+import app.plume.draw.ui.atelier.StudioLabels
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -114,7 +118,10 @@ import app.plume.draw.engine.ProjectInfo
 import app.plume.draw.engine.StartNames
 import app.plume.draw.ui.atelier.AtelierPalette
 import app.plume.draw.ui.atelier.AtelierView
-import app.plume.draw.ui.atelier.drawGalleryWall
+import app.plume.draw.ui.atelier.drawClassicGalleryWall
+import app.plume.draw.ui.atelier.drawStudioGalleryWall
+import app.plume.draw.ui.atelier.ClassicAtelierView
+import app.plume.draw.ui.atelier.ClassicLabels
 import app.plume.draw.ui.atelier.rememberAtelierPalette
 import app.plume.draw.ui.atelier.rememberReduceMotion
 import app.plume.draw.ui.editor.PanelSurface
@@ -174,21 +181,32 @@ fun GalleryScreen(vm: AppViewModel) {
     }
     BackHandler(enabled = view == HomeView.GALLERY && !showNew) { view = HomeView.ATELIER }
 
-    // The works chosen for the wall hang first; empty spots show the latest works.
+    // The easel holds the latest artwork; the crate shows the chosen works first, then the latest.
+    val latest = vm.projects.maxByOrNull { it.modified }
     val picks = AppSettings.atelierPicks.mapNotNull { id -> vm.projects.firstOrNull { it.id == id } }
     val recent = (picks + vm.projects.filter { it !in picks }).take(ATELIER_WALL)
-    val recentKey = recent.map { it.id to it.modified }
-    val works by produceState(emptyList<ImageBitmap?>(), recentKey, vm.thumbsVersion) {
-        // After a launch that closed by itself, the wall stays empty for this session.
+    val shown = listOfNotNull(latest) + recent
+    val shownKey = shown.map { it.id to it.modified }
+    val thumbs by produceState(emptyList<ImageBitmap?>(), shownKey, vm.thumbsVersion) {
+        // After a launch that closed by itself, the studio shows no artworks for this session.
         if (AppSettings.safeStart) return@produceState
         value = withContext(Dispatchers.IO) {
-            recent.map { info -> runCatching { BitmapFactory.decodeFile(info.thumbnail.path)?.asImageBitmap() }.getOrNull() }
+            shown.map { info -> runCatching { BitmapFactory.decodeFile(info.thumbnail.path)?.asImageBitmap() }.getOrNull() }
         }
     }
+    val easelWork = if (latest != null) thumbs.getOrNull(0) else null
+    val crateWorks = if (latest != null) thumbs.drop(1) else thumbs
+    var benchOpen by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(p.wallBottom)) {
         // Zoom into the wall art when opening the gallery, back out when leaving it.
-        val origin = if (portrait) TransformOrigin(0.74f, 0.26f) else TransformOrigin(0.59f, 0.29f)
+        // Zoom toward where the works are: the wall of works, or the crate under the table.
+        val studio = AppSettings.homeScene == HomeScene.STUDIO
+        val origin = when {
+            studio -> TransformOrigin(0.27f, 0.88f)
+            portrait -> TransformOrigin(0.74f, 0.26f)
+            else -> TransformOrigin(0.58f, 0.27f)
+        }
         AnimatedContent(
             targetState = view,
             transitionSpec = {
@@ -207,10 +225,14 @@ fun GalleryScreen(vm: AppViewModel) {
                 HomeView.ATELIER -> AtelierHome(
                     p = p,
                     count = vm.projects.size,
-                    works = works,
-                    animate = !AppSettings.safeStart && !gardenOpen && !showNew && !settingsOpen,
+                    work = easelWork,
+                    crateWorks = crateWorks,
+                    hasWork = latest != null,
+                    animate = !AppSettings.safeStart && !gardenOpen && !showNew && !settingsOpen && !benchOpen,
                     onGallery = { view = HomeView.GALLERY },
                     onNew = { showNew = true },
+                    onBrushes = { benchOpen = true },
+                    onContinue = { if (latest != null) vm.open(latest.id) else showNew = true },
                     onWindow = { gardenOpen = true },
                     onSettings = { settingsOpen = true },
                 )
@@ -239,6 +261,14 @@ fun GalleryScreen(vm: AppViewModel) {
             exit = fadeOut(tween(if (reduceMotion) 120 else 300)),
         ) {
             GardenView(p, animate = !AppSettings.safeStart, onClose = { gardenOpen = false }, modifier = Modifier.fillMaxSize())
+        }
+        // The brush bench: try, make and adjust brushes and colors, on their own screen.
+        AnimatedVisibility(
+            visible = benchOpen,
+            enter = if (reduceMotion) fadeIn() else slideInVertically(tween(320)) { it / 8 } + fadeIn(tween(240)),
+            exit = if (reduceMotion) fadeOut() else slideOutVertically(tween(260)) { it / 8 } + fadeOut(tween(200)),
+        ) {
+            BrushBenchScreen(p, onClose = { benchOpen = false })
         }
         if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding())
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
@@ -328,10 +358,14 @@ private fun startNames(): StartNames {
 private fun AtelierHome(
     p: AtelierPalette,
     count: Int,
-    works: List<ImageBitmap?>,
+    work: ImageBitmap?,
+    crateWorks: List<ImageBitmap?>,
+    hasWork: Boolean,
     animate: Boolean,
     onGallery: () -> Unit,
     onNew: () -> Unit,
+    onBrushes: () -> Unit,
+    onContinue: () -> Unit,
     onWindow: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -340,16 +374,46 @@ private fun AtelierHome(
     var barBottom by remember { mutableFloatStateOf(0f) }
     val fallback = with(LocalDensity.current) { 88.dp.toPx() }
     Box(Modifier.fillMaxSize()) {
-        AtelierView(
+        val topInset = if (barBottom > 0f) barBottom else statusTop + fallback
+        if (AppSettings.homeScene == HomeScene.CLASSIC) ClassicAtelierView(
             p = p,
-            works = works,
-            galleryLabel = stringResource(R.string.open_gallery),
-            easelLabel = stringResource(R.string.easel_new_canvas),
-            windowLabel = stringResource(R.string.window_garden),
-            topInset = if (barBottom > 0f) barBottom else statusTop + fallback,
+            works = crateWorks,
+            labels = ClassicLabels(
+                wall = stringResource(R.string.studio_wall),
+                easel = stringResource(R.string.easel_new_canvas),
+                window = stringResource(R.string.window_garden),
+                wallShort = stringResource(R.string.gallery),
+                easelShort = stringResource(R.string.new_canvas),
+            ),
+            topInset = topInset,
             animate = animate,
+            showLabels = AppSettings.studioHints,
             onOpenGallery = onGallery,
             onNewCanvas = onNew,
+            onOpenWindow = onWindow,
+            modifier = Modifier.fillMaxSize(),
+        ) else AtelierView(
+            p = p,
+            work = work,
+            crateWorks = crateWorks,
+            labels = StudioLabels(
+                table = stringResource(R.string.studio_table),
+                brushes = stringResource(R.string.studio_brushes),
+                easel = stringResource(if (hasWork) R.string.studio_easel else R.string.easel_new_canvas),
+                crate = stringResource(R.string.studio_crate),
+                window = stringResource(R.string.window_garden),
+                tableShort = stringResource(R.string.new_canvas),
+                brushesShort = stringResource(R.string.hint_brushes),
+                easelShort = stringResource(if (hasWork) R.string.hint_continue else R.string.hint_start),
+                crateShort = stringResource(R.string.gallery),
+            ),
+            topInset = topInset,
+            animate = animate,
+            showLabels = AppSettings.studioHints,
+            onNewCanvas = onNew,
+            onBrushes = onBrushes,
+            onContinue = onContinue,
+            onOpenGallery = onGallery,
             onOpenWindow = onWindow,
             modifier = Modifier.fillMaxSize(),
         )
@@ -376,7 +440,12 @@ private fun AtelierHome(
                             fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() },
                         )
                         Text(
-                            if (count > 0) stringResource(R.string.atelier_hint_works, count) else stringResource(R.string.atelier_hint_empty),
+                            when {
+                                AppSettings.homeScene == HomeScene.STUDIO && count > 0 -> stringResource(R.string.atelier_hint_works_studio, count)
+                                AppSettings.homeScene == HomeScene.STUDIO -> stringResource(R.string.atelier_hint_empty_studio)
+                                count > 0 -> stringResource(R.string.atelier_hint_works, count)
+                                else -> stringResource(R.string.atelier_hint_empty)
+                            },
                             fontSize = 12.sp, color = p.inkSoft, maxLines = 2,
                         )
                     }
@@ -390,11 +459,16 @@ private fun AtelierHome(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
                         if (compact) {
                             IconButton(onClick = onGallery) { Icon(Icons.Outlined.Collections, stringResource(R.string.gallery)) }
+                            IconButton(onClick = onBrushes) { Icon(Icons.Outlined.Brush, stringResource(R.string.brush_bench)) }
                             IconButton(onClick = onNew) { Icon(PlumeIcons.Easel, stringResource(R.string.new_canvas)) }
                         } else {
                             TextButton(onClick = onGallery) {
                                 Icon(Icons.Outlined.Collections, contentDescription = null, tint = p.ink)
                                 Text(stringResource(R.string.gallery), color = p.ink, modifier = Modifier.padding(start = 8.dp))
+                            }
+                            TextButton(onClick = onBrushes) {
+                                Icon(Icons.Outlined.Brush, contentDescription = null, tint = p.ink)
+                                Text(stringResource(R.string.hint_brushes), color = p.ink, modifier = Modifier.padding(start = 8.dp))
                             }
                             TextButton(onClick = onNew) {
                                 Icon(PlumeIcons.Easel, contentDescription = null, tint = p.ink)
@@ -424,7 +498,8 @@ private fun GalleryWall(
     onExportFile: (ProjectInfo) -> Unit,
     onImport: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().drawBehind { drawGalleryWall(p) }) {
+    val studio = AppSettings.homeScene == HomeScene.STUDIO
+    Column(Modifier.fillMaxSize().drawBehind { if (studio) drawStudioGalleryWall(p) else drawClassicGalleryWall(p) }) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

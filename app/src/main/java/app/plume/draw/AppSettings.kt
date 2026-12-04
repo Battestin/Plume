@@ -31,7 +31,7 @@ enum class PressureCurve(val labelRes: Int, val gamma: Float) {
 }
 
 /** How many works hang on the atelier wall. */
-const val ATELIER_WALL = 3
+const val ATELIER_WALL = 6
 
 /**
  * Season shown outside the atelier window. FIXED = spring afternoon by day and a warm
@@ -40,6 +40,12 @@ const val ATELIER_WALL = 3
 enum class AtelierSeasonMode(val labelRes: Int) {
     FIXED(R.string.season_fixed), AUTO(R.string.season_auto),
     SPRING(R.string.season_spring), SUMMER(R.string.season_summer), AUTUMN(R.string.season_autumn), WINTER(R.string.season_winter),
+}
+
+/** Which scene the home screen shows. */
+enum class HomeScene(val labelRes: Int, val descRes: Int) {
+    CLASSIC(R.string.home_classic, R.string.home_classic_desc),
+    STUDIO(R.string.home_studio, R.string.home_studio_desc),
 }
 
 /** A language the app is translated into. Names are shown in their own language. */
@@ -83,6 +89,9 @@ object AppSettings {
     /** Blocks screenshots, screen recording and the recent-apps preview (off by default). */
     var blockScreenshots by mutableStateOf(false); private set
     var seasonMode by mutableStateOf(AtelierSeasonMode.FIXED); private set
+    var homeScene by mutableStateOf(HomeScene.CLASSIC); private set
+    /** Small labels in the atelier saying what each thing opens. */
+    var studioHints by mutableStateOf(true); private set
     /** Works chosen to hang in the atelier (project ids, at most [ATELIER_WALL]); empty spots show the latest works. */
     var atelierPicks by mutableStateOf<List<String>>(emptyList()); private set
     /** True once the S Pen setting was chosen by the user or set automatically. */
@@ -104,6 +113,8 @@ object AppSettings {
         gestureTipsShown = prefs.getBoolean("gestureTipsShown", false)
         blockScreenshots = prefs.getBoolean("blockScreenshots", false)
         seasonMode = enumPref("seasonMode", AtelierSeasonMode.FIXED)
+        studioHints = prefs.getBoolean("studioHints", true)
+        homeScene = enumPref("homeScene", HomeScene.CLASSIC)
         atelierPicks = (prefs.getString("atelierPicks", "") ?: "").split(',')
             .filter { it.matches(Regex("[A-Za-z0-9-]{1,64}")) }.distinct().take(ATELIER_WALL)
         stylusDecided = prefs.contains("stylusOnly")
@@ -183,6 +194,8 @@ object AppSettings {
         prefs.edit().putString("atelierPicks", atelierPicks.joinToString(",")).apply()
     }
 
+    fun updateHomeScene(v: HomeScene) { homeScene = v; prefs.edit().putString("homeScene", v.name).apply() }
+    fun updateStudioHints(v: Boolean) { studioHints = v; prefs.edit().putBoolean("studioHints", v).apply() }
     fun updateSeasonMode(v: AtelierSeasonMode) { seasonMode = v; prefs.edit().putString("seasonMode", v.name).apply() }
     fun updateBlockScreenshots(v: Boolean) { blockScreenshots = v; prefs.edit().putBoolean("blockScreenshots", v).apply() }
     fun updateGestureTipsShown(v: Boolean) { gestureTipsShown = v; prefs.edit().putBoolean("gestureTipsShown", v).apply() }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -40,6 +41,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -154,10 +156,16 @@ fun HoverHintHost(content: @Composable () -> Unit) {
                     shape = RoundedCornerShape(8.dp),
                     shadowElevation = 4.dp,
                 ) {
-                    Text(
-                        shown ?: lastText, fontSize = 13.sp,
-                        modifier = Modifier.widthIn(max = 260.dp).padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    // "Name\nWhat it does": the name stands out, the description is smaller and quieter.
+                    val text = shown ?: lastText
+                    val title = text.substringBefore('\n')
+                    val detail = text.substringAfter('\n', "")
+                    Column(Modifier.widthIn(max = 260.dp).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        if (detail.isNotEmpty()) {
+                            Text(detail, fontSize = 11.sp, lineHeight = 14.sp, color = LocalContentColor.current.copy(alpha = 0.72f))
+                        }
+                    }
                 }
             }
         }
