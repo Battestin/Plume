@@ -11,13 +11,22 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 ## Publish
 
 1. **Releases › Draft a new release**.
-2. **Choose a tag**: type the new tag (for example `v0.5.0`) and pick **Create new tag on publish**.
+2. **Choose a tag**: type the new tag (for example `v0.5.1`) and pick **Create new tag on publish**.
 3. **Target**: `main` (or the exact commit for an older version).
-4. **Release title**: `Plume v0.5.0`.
+4. **Release title**: `Plume v0.5.1`.
 5. Paste the notes, then **Publish release**.
-6. Wait about 5–10 minutes: `plume-v0.5.0.apk` appears under **Assets**.
+6. Wait about 5–10 minutes: `plume-v0.5.1.apk` appears under **Assets**.
 
 ## Release notes
+
+### v0.5.1
+
+**Fixed**
+- The app closed when creating a new canvas or opening an artwork.
+
+**Changed**
+- The garden behind the atelier window is new: Haru and Indi Maria sit side by side under the sky. Indi pats Haru's cheek with her paw, then they lean in and nuzzle while fireflies swirl around them (motes of light by day).
+- Indi Maria now has her white chest, belly and paws, with tabby on her back, head and tail.
 
 ### v0.5.0
 

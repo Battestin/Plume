@@ -1,4 +1,4 @@
-# Plume — drawing app for Android (v0.5.0)
+# Plume — drawing app for Android (v0.5.1)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 

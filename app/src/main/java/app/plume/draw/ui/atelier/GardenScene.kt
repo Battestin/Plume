@@ -8,10 +8,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -23,29 +25,62 @@ enum class GardenCat { HARU, INDI, NONE }
 /**
  * Where everything sits in the garden behind the French doors, for one screen size.
  * Sizes are in "u", a unit that keeps both cats on screen in any orientation.
+ * Haru sits on the left, Indi Maria on the right, close enough to touch.
  */
 class GardenLayout(val w: Float, val h: Float) {
     val portrait = h > w
-    val u = min(h * 1.2f, w * 0.95f)
-    val horizon = h * (if (portrait) 0.50f else 0.46f)
-    val groundY = h * (if (portrait) 0.74f else 0.80f)
-    val indi = Offset(w / 2f - 0.2f * u, groundY)
-    val haru = Offset(w / 2f + 0.2f * u, groundY + u * 0.01f)
+    val u = min(h * 1.3f, w * 0.95f)
+    val horizon = h * (if (portrait) 0.50f else 0.47f)
+    val groundTop = horizon + h * 0.07f
+    val groundY = h * (if (portrait) 0.74f else 0.84f)
+    val haru = Offset(w / 2f - 0.115f * u, groundY)
+    val indi = Offset(w / 2f + 0.115f * u, groundY)
 
     /** Each cat's outline, roughly, for taps and the name tags. */
-    val indiArea = Rect(indi.x - 0.25f * u, indi.y - 0.29f * u, indi.x + 0.17f * u, indi.y + 0.01f * u)
-    val haruArea = Rect(haru.x - 0.21f * u, haru.y - 0.23f * u, haru.x + 0.27f * u, haru.y + 0.01f * u)
+    val haruArea = Rect(haru.x - 0.26f * u, haru.y - 0.37f * u, haru.x + 0.1f * u, haru.y + 0.02f * u)
+    val indiArea = Rect(indi.x - 0.1f * u, indi.y - 0.37f * u, indi.x + 0.26f * u, indi.y + 0.02f * u)
 
     fun hit(o: Offset): GardenCat = when {
+        haruArea.contains(o) && o.x <= w / 2f -> GardenCat.HARU
         indiArea.contains(o) -> GardenCat.INDI
         haruArea.contains(o) -> GardenCat.HARU
         else -> GardenCat.NONE
     }
 }
 
-/** At night everything outside takes on the cool, darker tone of moonlight. */
+// ---------- the little story, repeated every PERIOD seconds ----------
+
+private const val PERIOD = 11f
+
+private fun ease(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+/** 0 before [a], rises to 1 by [b], holds until [c], back to 0 by [d]. */
+private fun window(t: Float, a: Float, b: Float, c: Float, d: Float): Float = when {
+    t <= a || t >= d -> 0f
+    t < b -> ease((t - a) / (b - a))
+    t <= c -> 1f
+    else -> 1f - ease((t - c) / (d - c))
+}
+
+/** They look at each other; Indi reaches out and pats Haru's cheek; then they lean in and nuzzle. */
+private class Pose(t: Float) {
+    val s = ((t % PERIOD) + PERIOD) % PERIOD
+    val paw = window(s, 1.4f, 2.3f, 4.6f, 5.4f)
+    val pat = sin(s * 7f) * 0.5f * window(s, 2.3f, 2.6f, 4.4f, 4.6f)
+    val nuzzle = window(s, 5.6f, 6.6f, 9.2f, 10.2f)
+    val haruClosed = max(window(s, 2.6f, 2.9f, 4.8f, 5.1f), window(s, 6.2f, 6.5f, 9.4f, 9.7f))
+    val indiClosed = max(window(s, 6.3f, 6.6f, 9.3f, 9.6f), if (s % 4.3f < 0.14f) 1f else 0f)
+    val rub = sin(s * 2.4f) * nuzzle
+}
+
+// ---------- drawing helpers ----------
+
+/** At night the cats take on the cool tone of the moonlight (a little, so they stay clear). */
 private fun moonlit(c: Color, night: Boolean) =
-    if (!night) c else Color(c.red * 0.6f, c.green * 0.62f, c.blue * 0.7f, c.alpha)
+    if (!night) c else Color(c.red * 0.8f, c.green * 0.82f, c.blue * 0.92f, c.alpha)
 
 private fun tri(a: Offset, b: Offset, c: Offset) = Path().apply {
     moveTo(a.x, a.y)
@@ -54,15 +89,6 @@ private fun tri(a: Offset, b: Offset, c: Offset) = Path().apply {
     close()
 }
 
-private fun quad(a: Offset, b: Offset, c: Offset, d: Offset) = Path().apply {
-    moveTo(a.x, a.y)
-    lineTo(b.x, b.y)
-    lineTo(c.x, c.y)
-    lineTo(d.x, d.y)
-    close()
-}
-
-/** [p] turned by [deg] degrees (clockwise on screen) around [pivot]. */
 private fun turn(p: Offset, deg: Float, pivot: Offset): Offset {
     val a = deg * PI.toFloat() / 180f
     val ca = cos(a)
@@ -72,336 +98,340 @@ private fun turn(p: Offset, deg: Float, pivot: Offset): Offset {
     return Offset(pivot.x + dx * ca - dy * sa, pivot.y + dx * sa + dy * ca)
 }
 
-private fun DrawScope.oval(col: Color, c: Offset, rx: Float, ry: Float, deg: Float = 0f) {
-    if (deg == 0f) {
-        drawOval(col, Offset(c.x - rx, c.y - ry), Size(rx * 2f, ry * 2f))
-    } else {
-        withTransform({ rotate(deg, c) }) { drawOval(col, Offset(c.x - rx, c.y - ry), Size(rx * 2f, ry * 2f)) }
-    }
-}
+/**
+ * One sitting cat. Points are given in "u" around the spot where it sits; [d] is 1 when it
+ * faces right and -1 when it faces left. The upper body leans by [leanDeg] toward the other
+ * cat and the head tilts a further [tiltDeg].
+ */
+private class SittingCat(val s: DrawScope, val base: Offset, val d: Float, val u: Float, leanDeg: Float, tiltDeg: Float) {
+    val lean = leanDeg * d
+    val tilt = tiltDeg * d
+    val hip = raw(0f, -0.04f)
+    val neck = turn(raw(0f, -0.19f), lean, hip)
 
-/** A leg or a stripe: a round-capped stroke, optionally with a fluffy outline. */
-private fun DrawScope.limb(col: Color, a: Offset, b: Offset, w: Float, fluff: Color? = null) {
-    drawLine(col, a, b, w, StrokeCap.Round)
-    if (fluff != null) {
-        for (f in floatArrayOf(0.25f, 0.5f, 0.75f)) {
-            drawCircle(fluff, w * 0.58f, Offset(a.x + (b.x - a.x) * f + w * 0.12f, a.y + (b.y - a.y) * f))
+    fun raw(x: Float, y: Float) = Offset(base.x + x * d * u, base.y + y * u)
+    fun low(x: Float, y: Float) = raw(x, y)
+    fun up(x: Float, y: Float) = turn(raw(x, y), lean, hip)
+    fun hd(x: Float, y: Float) = turn(up(x, y - 0.255f), tilt, neck)
+
+    fun oval(col: Color, c: Offset, rx: Float, ry: Float, deg: Float = 0f) {
+        val a = deg * d
+        val tl = Offset(c.x - rx * u, c.y - ry * u)
+        val sz = Size(rx * 2f * u, ry * 2f * u)
+        if (a == 0f) s.drawOval(col, tl, sz) else s.withTransform({ rotate(a, c) }) { drawOval(col, tl, sz) }
+    }
+
+    /** An oval that turns with the leaning body (or the head). */
+    fun upOval(col: Color, c: Offset, rx: Float, ry: Float, deg: Float = 0f) = oval(col, c, rx, ry, deg + lean * d)
+    fun headOval(col: Color, c: Offset, rx: Float, ry: Float) = oval(col, c, rx, ry, (lean + tilt) * d)
+
+    fun circ(col: Color, c: Offset, r: Float) = s.drawCircle(col, r * u, c)
+
+    fun limb(col: Color, a: Offset, b: Offset, w: Float, fluff: Color? = null) {
+        s.drawLine(col, a, b, w * u, StrokeCap.Round)
+        if (fluff != null) {
+            for (f in floatArrayOf(0.3f, 0.6f)) s.drawCircle(fluff, w * u * 0.56f, Offset(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f))
         }
     }
-}
 
-/** A tapering tail along a curve, with darker rings across it. */
-private fun DrawScope.tail(col: Color, ring: Color, p0: Offset, c1: Offset, c2: Offset, p1: Offset, w: Float, tufts: Boolean) {
-    val n = 24
-    val pts = List(n + 1) { i ->
-        val t = i / n.toFloat()
-        val mt = 1f - t
-        p0 * (mt * mt * mt) + c1 * (3f * mt * mt * t) + c2 * (3f * mt * t * t) + p1 * (t * t * t)
+    fun tri(col: Color, a: Offset, b: Offset, c: Offset) = s.drawPath(app.plume.draw.ui.atelier.tri(a, b, c), col)
+
+    fun tail(col: Color, ring: Color, tip: Color?, sway: Float, w: Float, ringsEvery: Int) {
+        val p0 = low(-0.06f, -0.02f)
+        val c1 = low(-0.15f, 0f)
+        val c2 = low(-0.23f, -0.005f)
+        val p1 = low(-0.25f + sway, -0.05f + abs(sway) * 0.5f)
+        val n = 24
+        val pts = List(n + 1) { i ->
+            val t = i / n.toFloat()
+            val mt = 1f - t
+            p0 * (mt * mt * mt) + c1 * (3f * mt * mt * t) + c2 * (3f * mt * t * t) + p1 * (t * t * t)
+        }
+        for (i in 0 until n) {
+            val ww = w * u * (1f - 0.3f * i / n)
+            s.drawLine(if (tip != null && i > n - 4) tip else col, pts[i], pts[i + 1], ww, StrokeCap.Round)
+        }
+        var i = 3
+        while (i < n) {
+            val dx = pts[i + 1].x - pts[i].x
+            val dy = pts[i + 1].y - pts[i].y
+            val len = hypot(dx, dy).takeIf { it > 0f } ?: 1f
+            val nrm = Offset(-dy / len, dx / len)
+            val half = w * u * (1f - 0.3f * i / n) * 0.45f
+            s.drawLine(ring, pts[i] - nrm * half, pts[i] + nrm * half, w * u * 0.26f, StrokeCap.Round)
+            i += ringsEvery
+        }
     }
-    for (i in 0 until n) {
-        val ww = w * (1f - 0.35f * i / n)
-        drawLine(col, pts[i], pts[i + 1], ww, StrokeCap.Round)
-        if (tufts && i % 3 == 0) drawCircle(col, ww * 0.62f, pts[i])
+
+    fun eye(iris: Color, lid: Color, c: Offset, closed: Float) {
+        val rx = 0.013f
+        val ry = 0.015f
+        if (closed > 0.5f) {
+            // A content, closed eye: a soft downward curve.
+            val p = Path().apply {
+                moveTo(c.x - rx * u, c.y)
+                cubicTo(c.x - rx * u * 0.4f, c.y + ry * u * 0.8f, c.x + rx * u * 0.4f, c.y + ry * u * 0.8f, c.x + rx * u, c.y)
+            }
+            s.drawPath(p, lid, style = Stroke(0.0045f * u, cap = StrokeCap.Round))
+            return
+        }
+        val open = max(ry * (1f - closed * 1.6f), 0.003f)
+        headOval(iris, c, rx, open)
+        headOval(Color(0xFF1C1915), Offset(c.x + 0.002f * d * u, c.y), rx * 0.5f, max(open * 0.85f, 0.002f))
+        circ(Color.White, Offset(c.x + 0.004f * u, c.y - 0.005f * u), 0.0035f)
     }
-    var i = 3
-    while (i < n) {
-        val d = pts[i + 1] - pts[i]
-        val len = d.getDistance().takeIf { it > 0f } ?: 1f
-        val nrm = Offset(-d.y / len, d.x / len)
-        val half = w * (1f - 0.35f * i / n) * 0.42f
-        drawLine(ring, pts[i] - nrm * half, pts[i] + nrm * half, w * 0.22f, StrokeCap.Round)
-        i += 4
+
+    fun ears(fur: Color, inner: Color) {
+        for (sg in floatArrayOf(-1f, 1f)) {
+            val a = hd(sg * 0.072f, -0.012f)
+            val b = hd(sg * 0.066f, -0.098f)
+            val c = hd(sg * 0.018f, -0.058f)
+            tri(fur, a, b, c)
+            val m = Offset((a.x + b.x + c.x) / 3f, (a.y + b.y + c.y) / 3f + 0.006f * u)
+            fun inside(p: Offset) = Offset(m.x + (p.x - m.x) * 0.55f, m.y + (p.y - m.y) * 0.55f)
+            tri(inner, inside(a), inside(b), inside(c))
+        }
+    }
+
+    fun face(iris: Color, lid: Color, pink: Color, closed: Float) {
+        val f = 0.008f // features turned a little toward the other cat
+        for (ex in floatArrayOf(-0.029f, 0.029f)) eye(iris, lid, hd(ex + f, -0.004f), closed)
+        tri(pink, hd(-0.009f + f, 0.014f), hd(0.009f + f, 0.014f), hd(f, 0.024f))
+        val a = hd(f, 0.024f)
+        val l1 = hd(-0.006f + f, 0.036f)
+        val l2 = hd(f - 0.001f, 0.033f)
+        val l0 = hd(-0.012f + f, 0.032f)
+        val r1 = hd(f + 0.001f, 0.033f)
+        val r2 = hd(0.006f + f, 0.036f)
+        val r0 = hd(0.012f + f, 0.032f)
+        val mouth = Path().apply {
+            moveTo(l0.x, l0.y)
+            cubicTo(l1.x, l1.y, l2.x, l2.y, a.x, a.y)
+            cubicTo(r1.x, r1.y, r2.x, r2.y, r0.x, r0.y)
+        }
+        s.drawPath(mouth, lid, style = Stroke(0.0028f * u, cap = StrokeCap.Round))
+        val wcol = Color.White.copy(alpha = 0.8f)
+        val ww = max(1f, 0.0018f * u)
+        for (sg in floatArrayOf(-1f, 1f)) {
+            for (j in 0 until 3) s.drawLine(wcol, hd(f + sg * 0.03f, 0.022f + j * 0.006f), hd(f + sg * 0.085f, 0.012f + j * 0.014f), ww, StrokeCap.Round)
+        }
+    }
+
+    fun frontLegs(legs: Color, paws: Color, skipNear: Boolean) {
+        for ((i, x) in floatArrayOf(-0.012f, 0.036f).withIndex()) {
+            if (skipNear && i == 1) continue
+            limb(legs, up(x, -0.13f), up(x, -0.014f), 0.03f)
+            upOval(paws, up(x, -0.01f), 0.021f, 0.012f)
+        }
+    }
+
+    /** The near front leg reaching out to [target] (screen space), [e] of the way. */
+    fun reach(legs: Color, paws: Color, pads: Color, target: Offset, e: Float, pat: Float) {
+        val sh = up(0.036f, -0.15f)
+        val rest = up(0.036f, -0.014f)
+        val tgt = Offset(target.x, target.y + pat * 0.01f * u)
+        val end = rest + (tgt - rest) * e
+        limb(legs, sh, end, 0.03f, legs)
+        circ(paws, end, 0.019f)
+        if (e > 0.5f) circ(pads.copy(alpha = pads.alpha * (e - 0.5f) * 2f), end, 0.007f)
     }
 }
-
-/** A triangular ear with a pink inside. */
-private fun DrawScope.ear(fur: Color, inside: Color, a: Offset, b: Offset, c: Offset, innerScale: Float, lift: Float) {
-    drawPath(tri(a, b, c), fur)
-    val m = Offset((a.x + b.x + c.x) / 3f, (a.y + b.y + c.y) / 3f)
-    fun inner(p: Offset) = Offset(m.x + (p.x - m.x) * innerScale, m.y + (p.y - m.y) * innerScale + lift)
-    drawPath(tri(inner(a), inner(b), inner(c)), inside)
-}
-
-private fun DrawScope.eye(iris: Color, lid: Color, c: Offset, rx: Float, ry: Float, pupilShift: Offset, closed: Boolean) {
-    if (closed) {
-        drawLine(lid, Offset(c.x - rx, c.y), Offset(c.x + rx, c.y), ry * 0.45f, StrokeCap.Round)
-        return
-    }
-    oval(iris, c, rx, ry)
-    oval(Color(0xFF1C1915), c + pupilShift, rx * 0.58f, ry * 0.88f)
-    drawCircle(Color.White, rx * 0.23f, Offset(c.x + rx * 0.3f, c.y - ry * 0.35f))
-}
-
-/** A short blink now and then, at a different moment for each cat. */
-private fun blinking(t: Float, phase: Float) = ((t + phase) % 4.3f) < 0.14f
 
 /**
- * Indi Maria: a brown tabby with a white chest, blaze, muzzle and paws and a white spot on
- * her hip, crouched low and ready to pounce, the tip of her tail curling.
+ * Haru: a fluffy orange longhair with a cream chin, chest and paws, faint stripes on his
+ * forehead and haunch, and yellow-green eyes.
  */
-private fun DrawScope.drawIndi(c: Offset, u: Float, t: Float, night: Boolean) {
-    fun k(x: Float, y: Float) = Offset(c.x + x * u, c.y + y * u)
-    val base = moonlit(Color(0xFF7E6E5C), night)
-    val dark = moonlit(Color(0xFF3E342B), night)
-    val white = moonlit(Color(0xFFF4F0E9), night)
-    val pink = moonlit(Color(0xFFDE958C), night)
-    val iris = if (night) Color(0xFFCFE08A) else Color(0xFFB4C76E)
-    val wig = sin(t * 9f) * 0.004f // the little wiggle before a pounce
-    val sway = sin(t * 2.2f) * 0.03f
-    softShadow(k(0f, 0f), 0.17f * u, 0.02f * u, 0.3f)
-    tail(base, dark, k(-0.11f + wig, -0.08f), k(-0.19f, -0.10f), k(-0.22f, -0.20f + sway), k(-0.16f + sway, -0.27f), 0.024f * u, false)
-    oval(moonlit(Color(0xFF5E5244), night), k(-0.06f, -0.022f), 0.035f * u, 0.018f * u)
-    drawCircle(base, 0.056f * u, k(-0.085f + wig, -0.066f))
-    oval(base, k(-0.015f, -0.058f), 0.088f * u, 0.042f * u, 14f)
-    for (i in 0 until 7) {
-        val x = -0.12f + i * 0.026f
-        limb(dark, k(x + wig * (1f - i / 7f), -0.115f + i * 0.006f), k(x + 0.012f, -0.075f + i * 0.006f), 0.008f * u)
-    }
-    // White belly, flank and haunch: the tabby coat is only on her back, head and tail.
-    oval(white, k(-0.02f, -0.034f), 0.085f * u, 0.026f * u, 10f)
-    oval(white, k(-0.075f + wig, -0.045f), 0.042f * u, 0.026f * u, -5f)
-    oval(white, k(-0.03f, -0.058f), 0.05f * u, 0.022f * u, 12f)
-    oval(white, k(-0.092f + wig, -0.092f), 0.019f * u, 0.012f * u, -10f) // the spot on her hip
-    oval(white, k(0.035f, -0.036f), 0.042f * u, 0.03f * u, 10f) // chest
-    limb(moonlit(Color(0xFFDCD6CC), night), k(0.035f, -0.035f), k(0.085f, -0.006f), 0.02f * u)
-    limb(white, k(0.045f, -0.032f), k(0.105f, -0.008f), 0.022f * u)
-    oval(white, k(0.112f, -0.007f), 0.016f * u, 0.009f * u)
-    // Head, turned toward Haru.
-    ear(base, pink, k(0.074f, -0.094f), k(0.078f, -0.140f), k(0.103f, -0.108f), 0.55f, 0.004f * u)
-    ear(base, pink, k(0.110f, -0.110f), k(0.134f, -0.142f), k(0.139f, -0.096f), 0.55f, 0.004f * u)
-    drawCircle(base, 0.045f * u, k(0.105f, -0.072f))
-    for (i in 0 until 3) limb(dark, k(0.088f + i * 0.009f, -0.112f), k(0.091f + i * 0.008f, -0.094f), 0.005f * u)
-    drawPath(quad(k(0.104f, -0.112f), k(0.112f, -0.112f), k(0.128f, -0.06f), k(0.094f, -0.06f)), white) // blaze
-    drawCircle(white, 0.016f * u, k(0.103f, -0.052f))
-    drawCircle(white, 0.016f * u, k(0.121f, -0.052f))
-    drawCircle(white, 0.013f * u, k(0.112f, -0.042f))
-    val closed = blinking(t, 0f)
-    for (ex in floatArrayOf(0.094f, 0.124f)) {
-        eye(iris, dark, k(ex, -0.077f), 0.0095f * u, 0.0085f * u, Offset(0.001f * u, 0f), closed)
-    }
-    drawPath(tri(k(0.106f, -0.064f), k(0.118f, -0.064f), k(0.112f, -0.057f)), pink)
-    whiskers(k(0.112f, -0.052f), u, 0.05f, 0.8f)
-}
-
-/**
- * Haru: a fluffy orange longhair with a cream chin and belly, rolling on his back and
- * batting a paw at whatever flutters past.
- */
-private fun DrawScope.drawHaru(c: Offset, u: Float, t: Float, night: Boolean) {
-    fun k(x: Float, y: Float) = Offset(c.x + x * u, c.y + y * u)
-    val base = moonlit(Color(0xFFE5A25E), night)
-    val dark = moonlit(Color(0xFFC27B3B), night)
-    val cream = moonlit(Color(0xFFF8E7CD), night)
-    val pink = moonlit(Color(0xFFE9A6A0), night)
-    val iris = if (night) Color(0xFFE0D878) else Color(0xFFC9C063)
-    val sway = sin(t * 1.7f) * 0.025f
-    softShadow(k(0.02f, 0f), 0.21f * u, 0.022f * u, 0.3f)
-    tail(base, dark, k(0.11f, -0.035f), k(0.18f, -0.015f), k(0.24f, -0.04f + sway), k(0.25f + sway, -0.10f), 0.036f * u, true)
-    // Far hind leg, up in the air.
-    limb(dark, k(0.075f, -0.07f), k(0.14f, -0.15f), 0.036f * u, dark)
-    oval(cream, k(0.145f, -0.158f), 0.02f * u, 0.015f * u, -40f)
-    // Body on its back, with a fluffy edge.
-    oval(base, k(0f, -0.055f), 0.12f * u, 0.055f * u)
-    for (i in 0 until 14) {
-        val a = PI.toFloat() * (0.05f + 0.9f * i / 13f)
-        drawCircle(base, 0.014f * u, k(cos(a) * 0.115f, -0.055f + sin(a) * 0.05f))
-    }
-    for (i in 0 until 6) {
-        val x = -0.07f + i * 0.03f
-        limb(dark, k(x, -0.03f), k(x + 0.01f, -0.006f), 0.009f * u)
-    }
-    oval(cream, k(0.005f, -0.088f), 0.088f * u, 0.03f * u)
-    for (i in 0 until 9) drawCircle(cream, 0.012f * u, k(-0.075f + i * 0.019f, -0.104f + (i % 2) * 0.004f))
-    // Near hind leg, bent up.
-    limb(base, k(0.06f, -0.075f), k(0.11f, -0.13f), 0.042f * u, base)
-    limb(base, k(0.11f, -0.13f), k(0.085f, -0.19f), 0.034f * u, base)
-    oval(cream, k(0.083f, -0.198f), 0.021f * u, 0.016f * u, -10f)
-    drawCircle(pink, 0.006f * u, k(0.083f, -0.205f))
-    // A front leg resting on his chest.
-    limb(base, k(-0.06f, -0.09f), k(-0.03f, -0.13f), 0.026f * u)
-    limb(base, k(-0.03f, -0.13f), k(-0.005f, -0.115f), 0.022f * u)
-    drawCircle(cream, 0.012f * u, k(-0.003f, -0.114f))
-    // The other one batting at the butterfly.
-    val bat = sin(t * 3f) * 14f
-    val shoulder = k(-0.085f, -0.085f)
-    val tip = turn(k(-0.06f, -0.215f), bat, shoulder)
-    limb(base, shoulder, tip, 0.034f * u, base)
-    for (j in 0 until 3) {
-        limb(
+private fun DrawScope.drawHaru(L: GardenLayout, t: Float, pose: Pose, night: Boolean): SittingCat {
+    val base = moonlit(Color(0xFFE8A25A), night)
+    val dark = moonlit(Color(0xFFC47A37), night)
+    val cream = moonlit(Color(0xFFF9E6C8), night)
+    val pink = moonlit(Color(0xFFE9A0A0), night)
+    val iris = if (night) Color(0xFFE8DE7A) else Color(0xFFD8CC5A)
+    val cat = SittingCat(this, L.haru, 1f, L.u, 7f * pose.nuzzle + 3f * pose.paw, 6f * pose.nuzzle + 10f * pose.paw + 3f * pose.rub)
+    softShadow(cat.low(0f, 0f), 0.17f * L.u, 0.025f * L.u, 0.32f)
+    cat.tail(base, dark, null, sin(t * 1.3f) * 0.02f, 0.034f, 4)
+    val haunch = cat.low(-0.03f, -0.062f)
+    cat.oval(base, haunch, 0.088f, 0.066f, -6f)
+    for (i in 0 until 4) {
+        val a = (200f + i * 22f) * PI.toFloat() / 180f
+        cat.limb(
             dark,
-            turn(k(-0.075f + 0.005f * j, -0.12f - 0.03f * j), bat, shoulder),
-            turn(k(-0.062f + 0.005f * j, -0.122f - 0.03f * j), bat, shoulder),
-            0.007f * u,
+            Offset(haunch.x + cos(a) * 0.06f * L.u, haunch.y + sin(a) * 0.048f * L.u),
+            Offset(haunch.x + cos(a) * 0.085f * L.u, haunch.y + sin(a) * 0.064f * L.u),
+            0.008f,
         )
     }
-    drawCircle(cream, 0.021f * u, tip)
-    drawCircle(pink, 0.008f * u, tip)
-    // Head with a full ruff, looking at Indi.
-    val hc = k(-0.135f, -0.075f)
-    for (i in 0 until 11) {
-        val a = PI.toFloat() * (0.25f + 1.3f * i / 10f)
-        drawCircle(if (i > 5) cream else base, 0.016f * u, Offset(hc.x + cos(a) * 0.05f * u, hc.y + sin(a) * 0.046f * u))
+    cat.oval(cream, cat.low(0.045f, -0.01f), 0.03f, 0.012f)
+    cat.upOval(base, cat.up(0.004f, -0.125f), 0.066f, 0.1f, 6f)
+    cat.upOval(cream, cat.up(0.01f, -0.15f), 0.05f, 0.06f, 6f)
+    for (i in 0 until 5) cat.circ(cream, cat.up(-0.026f + i * 0.016f, -0.1f + (i % 2) * 0.006f), 0.016f)
+    cat.frontLegs(base, cream, skipNear = false)
+    cat.ears(base, pink)
+    for (i in 0 until 9) {
+        val a = PI.toFloat() * (0.1f + 0.8f * i / 8f)
+        cat.circ(if (i == 0 || i == 8) base else cream, cat.hd(cos(a) * 0.07f, 0.02f + sin(a) * 0.045f), 0.022f)
     }
-    ear(base, pink, k(-0.178f, -0.088f), k(-0.196f, -0.136f), k(-0.156f, -0.115f), 0.5f, 0.004f * u)
-    ear(base, pink, k(-0.142f, -0.118f), k(-0.130f, -0.165f), k(-0.108f, -0.112f), 0.5f, 0.004f * u)
-    drawCircle(base, 0.05f * u, hc)
-    for (i in 0 until 3) limb(dark, k(-0.15f + i * 0.01f, -0.118f), k(-0.147f + i * 0.009f, -0.1f), 0.005f * u)
-    drawCircle(cream, 0.017f * u, k(-0.162f, -0.058f))
-    drawCircle(cream, 0.017f * u, k(-0.143f, -0.058f))
-    drawCircle(cream, 0.015f * u, k(-0.152f, -0.045f))
-    val closed = blinking(t, 2.1f)
-    for (ex in floatArrayOf(-0.168f, -0.137f)) {
-        eye(iris, dark, k(ex, -0.083f), 0.0105f * u, 0.0085f * u, Offset(-0.0015f * u, -0.002f * u), closed)
-    }
-    drawPath(tri(k(-0.158f, -0.069f), k(-0.146f, -0.069f), k(-0.152f, -0.062f)), pink)
-    whiskers(k(-0.152f, -0.056f), u, 0.055f, 0.85f)
+    cat.headOval(base, cat.hd(0f, 0f), 0.08f, 0.07f)
+    for (i in 0 until 3) cat.limb(dark, cat.hd(-0.008f + i * 0.014f, -0.066f), cat.hd(-0.006f + i * 0.012f, -0.042f), 0.006f)
+    for (sg in floatArrayOf(-1f, 1f)) cat.limb(dark, cat.hd(sg * 0.06f + 0.006f, -0.012f), cat.hd(sg * 0.078f + 0.006f, -0.006f), 0.005f)
+    cat.circ(cream, cat.hd(-0.004f, 0.026f), 0.021f)
+    cat.circ(cream, cat.hd(0.022f, 0.026f), 0.021f)
+    cat.circ(cream, cat.hd(0.008f, 0.042f), 0.016f)
+    cat.face(iris, moonlit(Color(0xFF6B4226), night), pink, pose.haruClosed)
+    return cat
 }
 
-private fun DrawScope.whiskers(root: Offset, u: Float, reach: Float, alpha: Float) {
-    val col = Color.White.copy(alpha = alpha)
-    val sw = max(1f, 0.0018f * u)
-    for (s in intArrayOf(-1, 1)) {
-        for (j in 0 until 2) {
-            drawLine(
-                col,
-                Offset(root.x + s * 0.012f * u, root.y + j * 0.006f * u),
-                Offset(root.x + s * reach * u, root.y + (-0.006f + j * 0.012f) * u),
-                sw, StrokeCap.Round,
+/**
+ * Indi Maria: white chest, belly, legs and paws, a white blaze and muzzle, a white spot on
+ * her hip; brown tabby on her back, haunch, head and ears; a ringed tail with a dark tip.
+ */
+private fun DrawScope.drawIndi(L: GardenLayout, t: Float, pose: Pose, night: Boolean, cheek: Offset) {
+    val tab = moonlit(Color(0xFF8A7B69), night)
+    val dark = moonlit(Color(0xFF3F362E), night)
+    val white = moonlit(Color(0xFFF6F3EE), night)
+    val pink = moonlit(Color(0xFFE3A39B), night)
+    val iris = if (night) Color(0xFFCDE38C) else Color(0xFFA9C46A)
+    val cat = SittingCat(this, L.indi, -1f, L.u, 7f * pose.nuzzle + 4f * pose.paw, 6f * pose.nuzzle - 3f * pose.rub + 4f * pose.paw)
+    softShadow(cat.low(0f, 0f), 0.17f * L.u, 0.025f * L.u, 0.32f)
+    cat.tail(tab, dark, dark, sin(t * 1.6f + 1f) * 0.025f, 0.026f, 3)
+    val haunch = cat.low(-0.03f, -0.062f)
+    cat.oval(tab, haunch, 0.088f, 0.066f, -6f)
+    cat.oval(white, cat.low(0f, -0.03f), 0.07f, 0.034f)
+    cat.oval(white, cat.low(-0.05f, -0.085f), 0.026f, 0.017f, -10f) // the spot on her hip
+    for (i in 0 until 3) {
+        val a = (215f + i * 25f) * PI.toFloat() / 180f
+        cat.limb(
+            dark,
+            Offset(haunch.x + cos(a) * 0.058f * L.u * cat.d, haunch.y + sin(a) * 0.045f * L.u),
+            Offset(haunch.x + cos(a) * 0.082f * L.u * cat.d, haunch.y + sin(a) * 0.062f * L.u),
+            0.008f,
+        )
+    }
+    cat.oval(white, cat.low(0.045f, -0.01f), 0.03f, 0.012f)
+    cat.upOval(tab, cat.up(-0.02f, -0.14f), 0.05f, 0.085f, 10f)
+    cat.upOval(white, cat.up(0.008f, -0.125f), 0.06f, 0.1f, 6f)
+    val reaching = pose.paw > 0.02f
+    cat.frontLegs(white, white, skipNear = reaching)
+    cat.ears(tab, pink)
+    for (i in 0 until 7) {
+        val a = PI.toFloat() * (0.15f + 0.7f * i / 6f)
+        cat.circ(white, cat.hd(cos(a) * 0.066f, 0.022f + sin(a) * 0.04f), 0.02f)
+    }
+    cat.headOval(tab, cat.hd(0f, 0f), 0.079f, 0.069f)
+    cat.tri(white, cat.hd(0.006f, -0.068f), cat.hd(-0.03f, 0.03f), cat.hd(0.044f, 0.03f)) // blaze
+    cat.headOval(white, cat.hd(0.008f, 0.03f), 0.05f, 0.032f)
+    for (i in 0 until 3) {
+        cat.limb(dark, cat.hd(-0.04f + i * 0.01f, -0.06f + i * 0.004f), cat.hd(-0.034f + i * 0.01f, -0.04f + i * 0.004f), 0.005f)
+        cat.limb(dark, cat.hd(0.05f - i * 0.01f, -0.058f + i * 0.004f), cat.hd(0.044f - i * 0.01f, -0.04f + i * 0.004f), 0.005f)
+    }
+    cat.face(iris, dark, pink, pose.indiClosed)
+    if (reaching) cat.reach(white, white, pink, cheek, pose.paw, pose.pat)
+}
+
+/** Fireflies at night (motes of light by day), and a swirl of them around the two heads while they nuzzle. */
+private fun DrawScope.drawLights(p: AtelierPalette, L: GardenLayout, t: Float, nuzzle: Float) {
+    val rnd = Random(11)
+    val col = if (p.night) Color(0xFFFFE58A) else Color(0xFFFFF4D0)
+    val u = L.u
+    repeat(26) {
+        val ph = rnd.nextFloat() * 6.28f
+        val sx = rnd.nextFloat()
+        val sy = rnd.nextFloat()
+        val grow = rnd.nextFloat()
+        val c = Offset(L.w * (sx + 0.03f * sin(t * 0.4f + ph)), L.h * (0.2f + 0.6f * sy) + u * 0.02f * cos(t * 0.5f + ph))
+        val pulse = 0.5f + 0.5f * sin(t * 2f + ph * 3f)
+        val r = u * 0.004f * (0.6f + grow)
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.45f * pulse), Color.Transparent), c, r * 4f), r * 4f, c)
+        drawCircle(col.copy(alpha = 0.4f + 0.6f * pulse), r * 0.7f, c)
+    }
+    if (nuzzle <= 0.01f) return
+    val centre = Offset(L.w / 2f, L.groundY - 0.27f * u)
+    for (i in 0 until 14) {
+        val a = t * 1.3f + i * 2f * PI.toFloat() / 14f
+        val rr = u * (0.16f + 0.03f * sin(i * 1.7f + t))
+        for (k in 0 until 5) { // a short trail behind each light
+            val a2 = a - k * 0.06f
+            drawCircle(
+                col.copy(alpha = nuzzle * 0.5f * (1f - k / 5f)), u * 0.003f * (1f - k / 6f),
+                Offset(centre.x + cos(a2) * rr * 1.25f, centre.y + sin(a2) * rr * 0.55f),
             )
         }
+        val c = Offset(centre.x + cos(a) * rr * 1.25f, centre.y + sin(a) * rr * 0.55f)
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f * nuzzle), Color.Transparent), c, u * 0.016f), u * 0.016f, c)
     }
 }
 
-/** What Haru is after: a butterfly by day, a firefly at night, a snowflake in winter. */
-private fun DrawScope.drawPlaything(p: AtelierPalette, c: Offset, u: Float, t: Float) {
-    when {
-        p.night -> {
-            val pulse = 0.65f + 0.35f * sin(t * 2.4f)
-            val r = 0.03f * u
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE58A).copy(alpha = 0.6f * pulse), Color.Transparent), c, r), r, c)
-            drawCircle(Color(0xFFFFE58A), 0.006f * u, c)
-        }
-        p.season == Season.WINTER -> {
-            drawCircle(Color.White.copy(alpha = 0.9f), 0.008f * u, c)
-            for (i in 0 until 3) {
-                val a = PI.toFloat() * i / 3f + t * 0.5f
-                val d = Offset(cos(a), sin(a)) * (0.014f * u)
-                drawLine(Color.White.copy(alpha = 0.85f), c - d, c + d, max(1f, 0.0025f * u), StrokeCap.Round)
-            }
-        }
-        else -> {
-            val f = abs(sin(t * 14f))
-            val open = 0.3f + 0.7f * f
-            for (s in intArrayOf(-1, 1)) {
-                oval(Color(0xFFF6E7A0), Offset(c.x + s * 0.018f * u * f, c.y - 0.006f * u), 0.02f * u * open, 0.016f * u, s * 20f)
-                oval(Color(0xFFF0C86A), Offset(c.x + s * 0.013f * u * f, c.y + 0.01f * u), 0.012f * u * open, 0.01f * u, -s * 20f)
-            }
-            drawLine(Color(0xFF4A3B2C), Offset(c.x, c.y - 0.008f * u), Offset(c.x, c.y + 0.01f * u), 0.003f * u, StrokeCap.Round)
-        }
-    }
-}
-
-/** The whole garden: sky, hills, a flowering hedge, a tree, the lawn and the two cats. */
+/** The whole garden: sky, hills, bushes in bloom, the lawn, the two cats and the lights. */
 fun DrawScope.drawGarden(p: AtelierPalette, L: GardenLayout, t: Float) {
     val w = L.w
     val h = L.h
     val u = L.u
     val horizon = L.horizon
-    drawRect(Brush.verticalGradient(listOf(p.skyTop, p.skyBottom), 0f, horizon), size = Size(w, horizon))
+    drawRect(Brush.verticalGradient(listOf(p.skyTop, p.skyBottom), 0f, horizon * 1.1f), size = Size(w, horizon * 1.1f))
     val rnd = Random(3)
     if (p.night) {
-        repeat(80) {
+        repeat(120) {
             drawCircle(
-                Color.White.copy(alpha = 0.3f + rnd.nextFloat() * 0.6f), u * (0.001f + rnd.nextFloat() * 0.002f),
-                Offset(rnd.nextFloat() * w, rnd.nextFloat() * horizon * 0.8f),
+                Color.White.copy(alpha = 0.25f + rnd.nextFloat() * 0.6f), u * (0.001f + rnd.nextFloat() * 0.0022f),
+                Offset(rnd.nextFloat() * w, rnd.nextFloat() * horizon * 0.85f),
             )
         }
     }
-    val orb = if (p.night) Offset(w * 0.78f, h * 0.16f) else Offset(w * 0.8f, h * 0.18f)
-    drawCircle(Brush.radialGradient(listOf(p.orbGlow, Color.Transparent), orb, u * 0.22f), u * 0.22f, orb)
-    drawCircle(p.orb, u * 0.045f, orb)
-    // Rolling hills.
-    val hills = Path().apply {
-        moveTo(0f, horizon)
-        for (i in 0 until 6) {
-            val x0 = w * i / 6f
-            val peak = horizon - h * (if (i % 2 == 0) 0.07f else 0.03f)
-            cubicTo(x0 + w / 18f, peak, x0 + w / 9f, peak, x0 + w / 6f, horizon - h * 0.01f)
+    val orb = Offset(w * 0.8f, h * 0.15f)
+    drawCircle(Brush.radialGradient(listOf(p.orbGlow, Color.Transparent), orb, u * 0.3f), u * 0.3f, orb)
+    drawCircle(p.orb, u * 0.05f, orb)
+    // Two rows of soft hills.
+    for (layer in 0 until 2) {
+        val col = if (layer == 0) p.hillFar else p.hillNear
+        val amp = if (layer == 0) 0.07f else 0.045f
+        val y0 = horizon + h * (if (layer == 0) 0f else 0.03f)
+        val hills = Path().apply {
+            moveTo(0f, y0)
+            for (i in 0 until 5) {
+                val x0 = w * i / 5f
+                val peak = y0 - h * amp * (if ((i + layer) % 2 == 0) 1f else 0.45f)
+                cubicTo(x0 + w / 15f, peak, x0 + w / 7.5f, peak, x0 + w / 5f, y0)
+            }
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
         }
-        lineTo(w, h)
-        lineTo(0f, h)
-        close()
+        drawPath(hills, col)
     }
-    drawPath(hills, p.hillFar)
-    drawRect(Brush.verticalGradient(listOf(p.hillNear, p.ground), horizon, h), Offset(0f, horizon), Size(w, h - horizon))
-    // A hedge in bloom along the back of the lawn.
-    val hedgeY = horizon + h * 0.02f
-    for (i in 0 until 14) {
-        val x = w * (i + 0.5f) / 14f
-        val r = u * (0.05f + 0.01f * (i % 3))
-        drawCircle(p.leafDark, r, Offset(x, hedgeY))
-        drawCircle(p.leaf.copy(alpha = 0.7f), r * 0.6f, Offset(x - r * 0.3f, hedgeY - r * 0.2f))
+    drawRect(Brush.verticalGradient(listOf(p.hillNear, p.ground), L.groundTop, h), Offset(0f, L.groundTop), Size(w, h - L.groundTop))
+    // Round bushes in bloom along the back of the lawn.
+    for (i in 0 until 9) {
+        val x = w * (i + 0.5f) / 9f + (rnd.nextFloat() - 0.5f) * w * 0.03f
+        val r = u * (0.07f + 0.025f * rnd.nextFloat())
+        val y = L.groundTop + r * 0.15f
+        drawCircle(p.leafDark, r, Offset(x, y))
+        drawCircle(p.leaf.copy(alpha = 0.55f), r * 0.72f, Offset(x - r * 0.22f, y - r * 0.24f))
         if (p.season == Season.WINTER) {
-            drawCircle(Color.White.copy(alpha = 0.85f), r * 0.55f, Offset(x, hedgeY - r * 0.55f))
+            drawCircle(Color.White.copy(alpha = 0.85f), r * 0.6f, Offset(x, y - r * 0.5f))
         } else {
-            repeat(4) {
-                drawCircle(p.bloom, u * 0.006f, Offset(x + (rnd.nextFloat() - 0.5f) * r * 1.4f, hedgeY + (rnd.nextFloat() - 0.6f) * r))
+            repeat(9) {
+                val a = rnd.nextFloat() * 6.28f
+                val dd = rnd.nextFloat() * r * 0.8f
+                drawCircle(p.bloom.copy(alpha = 0.85f), u * (0.007f + rnd.nextFloat() * 0.006f), Offset(x + cos(a) * dd, y + sin(a) * dd * 0.8f - r * 0.1f))
             }
         }
     }
-    drawGardenTree(
-        p,
-        Offset(w * (if (L.portrait) 0.12f else 0.1f), horizon + h * (if (L.portrait) 0.05f else 0.12f)),
-        h * (if (L.portrait) 0.34f else 0.6f),
-    )
     // Blades of grass.
     val blade = max(1f, u * 0.002f)
-    repeat(90) {
+    repeat(140) {
         val x = rnd.nextFloat() * w
-        val y = horizon + h * 0.06f + rnd.nextFloat() * (h - horizon)
-        drawLine(p.leafDark.copy(alpha = 0.5f), Offset(x, y), Offset(x + u * 0.004f, y - u * 0.014f), blade)
+        val y = L.groundTop + h * 0.04f + rnd.nextFloat() * (h - L.groundTop)
+        drawLine(p.leafDark.copy(alpha = 0.45f), Offset(x, y), Offset(x + u * 0.003f, y - u * 0.016f), blade)
     }
-    drawIndi(L.indi, u, t, p.night)
-    drawHaru(L.haru, u, t, p.night)
-    val bx = w / 2f + sin(t * 0.9f) * u * 0.04f
-    val by = L.groundY - u * 0.24f + sin(t * 1.7f) * u * 0.02f
-    drawPlaything(p, Offset(bx, by), u, t)
-    drawGardenDrift(p, L, t)
-}
-
-/** A few fireflies at night, petals or leaves by day, snow in winter. */
-private fun DrawScope.drawGardenDrift(p: AtelierPalette, L: GardenLayout, t: Float) {
-    if (p.drift == Drift.NONE) return
-    val rnd = Random(21)
-    val count = when (p.drift) { Drift.SNOW -> 40; Drift.FIREFLIES -> 10; else -> 12 }
-    repeat(count) {
-        val sx = rnd.nextFloat()
-        val sy = rnd.nextFloat()
-        val speed = 0.02f + rnd.nextFloat() * 0.03f
-        val phase = rnd.nextFloat()
-        val size = L.u * (0.004f + rnd.nextFloat() * 0.005f)
-        when (p.drift) {
-            Drift.FIREFLIES -> {
-                val f = Offset(
-                    L.w * (sx + 0.03f * sin(t * 0.4f + phase * 9f)),
-                    L.horizon + (L.h - L.horizon) * (0.05f + 0.8f * sy) + L.u * 0.02f * cos(t * 0.5f + phase * 7f),
-                )
-                val pulse = (0.5f + 0.5f * sin(t * 2f + phase * 20f)).coerceIn(0f, 1f)
-                drawCircle(Brush.radialGradient(listOf(p.driftColor.copy(alpha = 0.5f * pulse), Color.Transparent), f, size * 4f), size * 4f, f)
-                drawCircle(p.driftColor.copy(alpha = 0.4f + 0.6f * pulse), size * 0.6f, f)
-            }
-            Drift.SNOW -> {
-                val y = ((t * speed + phase) % 1f) * (L.h + size * 4f) - size * 2f
-                drawCircle(p.driftColor.copy(alpha = 0.9f), size * 0.5f, Offset(L.w * (sx + 0.015f * sin(t * 0.8f + phase * 12f)), y))
-            }
-            else -> {
-                val prog = (t * speed + phase) % 1f
-                val f = Offset(L.w * (sx + 0.04f * sin(t * 0.8f + phase * 12f)) + L.w * 0.12f * prog, prog * (L.h + size * 4f) - size * 2f)
-                val big = if (p.drift == Drift.LEAVES) 1.6f else 1f
-                withTransform({ rotate((t * 60f + phase * 360f) % 360f, f) }) {
-                    drawOval(p.driftColor, Offset(f.x - size * big, f.y - size * 0.45f * big), Size(size * 2f * big, size * 0.9f * big))
-                }
-            }
-        }
+    val pose = Pose(t)
+    val haru = drawHaru(L, t, pose, p.night)
+    drawIndi(L, t, pose, p.night, haru.hd(0.06f, 0.015f))
+    drawLights(p, L, t, pose.nuzzle)
+    // A few taller blades in front.
+    val front = max(1f, u * 0.003f)
+    repeat(60) {
+        val x = rnd.nextFloat() * w
+        val y = h - rnd.nextFloat() * h * 0.06f
+        drawLine(p.leafDark.copy(alpha = 0.7f), Offset(x, y), Offset(x + u * 0.004f, y - u * 0.025f), front)
     }
 }

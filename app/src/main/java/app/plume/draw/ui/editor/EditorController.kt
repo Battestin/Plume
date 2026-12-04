@@ -301,12 +301,6 @@ class EditorController(
             selectionVersion++
         }
 
-    init {
-        stroke.centerX = doc.width / 2f
-        stroke.centerY = doc.height / 2f
-        render(null)
-    }
-
     // ---------- derived values for the UI ----------
     val activeLayer: Layer? get() = doc.activeLayer
 
@@ -521,6 +515,14 @@ class EditorController(
             renderPosted = true
             Choreographer.getInstance().postFrameCallback(frameRender)
         }
+    }
+
+    // Runs after everything above (including the frame-render fields) exists: Kotlin
+    // initializes a class top to bottom, so rendering any earlier would crash.
+    init {
+        stroke.centerX = doc.width / 2f
+        stroke.centerY = doc.height / 2f
+        render(null)
     }
 
     /** Time of the last touch on the canvas, so heavy work (autosave) can wait for a pause. */
