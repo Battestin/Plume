@@ -51,6 +51,15 @@ class CanvasView(context: Context) : View(context) {
     var flipped = false
         set(value) { field = value; invalidate() }
 
+    /**
+     * True while the GPU shows the artwork (see [app.plume.draw.ui.editor.gpu.ArtSurface]): this
+     * view then draws only what goes on top of it, and hands the view's matrix to [onPresent].
+     */
+    var gpuDraws = false
+        set(value) { field = value; invalidate() }
+    var onPresent: ((values: FloatArray, flipped: Boolean, scale: Float, background: Int) -> Unit)? = null
+    private val presentValues = FloatArray(9)
+
     var backgroundTone: Int = Color.rgb(26, 27, 31)
     var accentColor: Int = Color.rgb(61, 123, 255)
     var lastResetRequest = 0
@@ -163,8 +172,15 @@ class CanvasView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val c = controller ?: return
         if (!initialized) fitToScreen()
-        canvas.drawColor(backgroundTone)
         val scale = currentScale()
+        val gpu = gpuDraws && c.gpu != null
+        if (gpu) {
+            // The GL surface below draws the background, the paper's shadow, the checkerboard and the art.
+            viewMatrix.getValues(presentValues)
+            onPresent?.invoke(presentValues, flipped, scale, backgroundTone)
+        } else {
+            canvas.drawColor(backgroundTone)
+        }
 
         canvas.save()
         if (flipped) canvas.scale(-1f, 1f, width / 2f, height / 2f)
@@ -172,11 +188,13 @@ class CanvasView(context: Context) : View(context) {
 
         val dw = c.doc.width.toFloat()
         val dh = c.doc.height.toFloat()
-        val sh = 6f / scale
-        canvas.drawRect(sh * 0.3f, sh, dw + sh * 0.3f, dh + sh, shadowPaint)
-        canvas.drawRect(0f, 0f, dw, dh, checkerPaint)
-        // Smooth when zoomed out, crisp pixels when zoomed in.
-        canvas.drawBitmap(c.compositor.output, 0f, 0f, if (scale >= 2f) pixelPaint else bitmapPaint)
+        if (!gpu) {
+            val sh = 6f / scale
+            canvas.drawRect(sh * 0.3f, sh, dw + sh * 0.3f, dh + sh, shadowPaint)
+            canvas.drawRect(0f, 0f, dw, dh, checkerPaint)
+            // Smooth when zoomed out, crisp pixels when zoomed in.
+            canvas.drawBitmap(c.composite(), 0f, 0f, if (scale >= 2f) pixelPaint else bitmapPaint)
+        }
 
         // Light table: the reference laid over the art for tracing. Shown only, never saved.
         val ref = c.reference

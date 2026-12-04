@@ -101,6 +101,8 @@ object AppSettings {
     var signVersion by mutableStateOf(0); private set
     /** Small labels in the atelier saying what each thing opens. */
     var studioHints by mutableStateOf(true); private set
+    /** Composite the layers on the graphics chip (GPU). Off: the original CPU path. */
+    var gpuRendering by mutableStateOf(true); private set
     /** Works chosen to hang in the atelier (project ids, at most [ATELIER_WALL]); empty spots show the latest works. */
     var atelierPicks by mutableStateOf<List<String>>(emptyList()); private set
     /** True once the S Pen setting was chosen by the user or set automatically. */
@@ -123,6 +125,7 @@ object AppSettings {
         blockScreenshots = prefs.getBoolean("blockScreenshots", false)
         seasonMode = enumPref("seasonMode", AtelierSeasonMode.FIXED)
         studioHints = prefs.getBoolean("studioHints", true)
+        gpuRendering = prefs.getBoolean("gpuRendering", true)
         homeScene = enumPref("homeScene", HomeScene.CLASSIC)
         signOnExport = prefs.getBoolean("signOnExport", false)
         signClearLight = prefs.getBoolean("signClearLight", true)
@@ -218,6 +221,7 @@ object AppSettings {
     }
     fun signatureChanged() { signVersion++ }
     fun updateHomeScene(v: HomeScene) { homeScene = v; prefs.edit().putString("homeScene", v.name).apply() }
+    fun updateGpuRendering(v: Boolean) { gpuRendering = v; prefs.edit().putBoolean("gpuRendering", v).apply() }
     fun updateStudioHints(v: Boolean) { studioHints = v; prefs.edit().putBoolean("studioHints", v).apply() }
     fun updateSeasonMode(v: AtelierSeasonMode) { seasonMode = v; prefs.edit().putString("seasonMode", v.name).apply() }
     fun updateBlockScreenshots(v: Boolean) { blockScreenshots = v; prefs.edit().putBoolean("blockScreenshots", v).apply() }

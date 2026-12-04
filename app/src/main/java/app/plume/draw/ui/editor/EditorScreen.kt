@@ -1,5 +1,6 @@
 package app.plume.draw.ui.editor
 
+import app.plume.draw.ui.editor.gpu.ArtSurface
 import app.plume.draw.ui.SafeArea
 import androidx.compose.foundation.layout.windowInsetsPadding
 import android.net.Uri
@@ -319,7 +320,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
         if (vm.pendingExport != null) {
             val signature = rememberSignature()
             val art by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, c.layersVersion) {
-                val out = c.compositor.output
+                val out = c.composite()
                 val s = (1600f / maxOf(out.width, out.height)).coerceAtMost(1f)
                 value = android.graphics.Bitmap.createScaledBitmap(
                     out, (out.width * s).roundToInt().coerceAtLeast(1), (out.height * s).roundToInt().coerceAtLeast(1), true,
@@ -333,7 +334,7 @@ fun EditorScreen(c: EditorController, vm: AppViewModel) {
 
     if (sharing) {
         val preview = remember(c.layersVersion) {
-            val out = c.compositor.output
+            val out = c.composite()
             val s = 480f / maxOf(out.width, out.height)
             android.graphics.Bitmap.createScaledBitmap(out, (out.width * s).roundToInt().coerceAtLeast(1), (out.height * s).roundToInt().coerceAtLeast(1), true)
         }
@@ -381,14 +382,17 @@ private fun CanvasHost(
     onViewChanged: (Float, Float) -> Unit,
     modifier: Modifier = Modifier.fillMaxSize(),
 ) {
+    val useGpu = AppSettings.gpuRendering
     AndroidView(
-        factory = { ctx -> CanvasView(ctx) },
+        factory = { ctx -> ArtSurface(ctx) },
         modifier = modifier,
-        update = { v ->
+        update = { surface ->
+            val v = surface.canvasView
             if (v.controller !== c) {
                 v.controller = c
                 v.onViewChanged = onViewChanged
             }
+            surface.bind(c, useGpu)
             v.flipped = c.viewFlipped
             v.backgroundTone = scheme.background.toArgb()
             v.accentColor = scheme.primary.toArgb()

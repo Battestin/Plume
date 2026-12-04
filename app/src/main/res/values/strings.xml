@@ -202,6 +202,8 @@
     <string name="garden_desc">The garden outside. Haru, a fluffy orange cat, and Indi Maria, a white and tabby cat, sit side by side. Indi pats Haru\'s cheek with her paw, then they lean in and nuzzle.</string>
     <string name="gesture_tips">Quick gestures</string>
     <string name="got_it">Got it</string>
+    <string name="gpu_rendering">Draw with the graphics chip (GPU)</string>
+    <string name="gpu_rendering_desc">Much smoother on large canvases with many layers. Turn it off if the canvas ever looks wrong; the CPU then draws, as before.</string>
     <string name="gradient_fade_hint">From the main color to transparent</string>
     <string name="gradient_to_transparent">Fade out</string>
     <string name="gradient_two_colors">Two colors</string>

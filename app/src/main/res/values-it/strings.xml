@@ -201,6 +201,8 @@
     <string name="garden_desc">Il giardino là fuori. Haru, un gatto arancione e soffice, e Indi Maria, una gatta bianca e soriana, sono seduti vicini. Indi accarezza la guancia di Haru con la zampa, poi i due si avvicinano e si strofinano le teste.</string>
     <string name="gesture_tips">Gesti rapidi</string>
     <string name="got_it">Ho capito</string>
+    <string name="gpu_rendering">Disegna con il chip grafico (GPU)</string>
+    <string name="gpu_rendering_desc">Molto più fluido su tele grandi con molti livelli. Disattivalo se la tela appare sbagliata; disegnerà la CPU, come prima.</string>
     <string name="gradient_fade_hint">Dal colore principale al trasparente</string>
     <string name="gradient_to_transparent">Dissolvenza</string>
     <string name="gradient_two_colors">Due colori</string>

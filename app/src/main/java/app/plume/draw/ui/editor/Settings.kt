@@ -1,5 +1,6 @@
 package app.plume.draw.ui.editor
 
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.Home
@@ -121,6 +122,13 @@ fun SettingsContent(modifier: Modifier = Modifier) {
                 description = stringResource(R.string.haptics_desc),
                 checked = AppSettings.haptics,
                 onChange = { AppSettings.updateHaptics(it) },
+            )
+            OptionRow(
+                icon = Icons.Outlined.Memory,
+                title = stringResource(R.string.gpu_rendering),
+                description = stringResource(R.string.gpu_rendering_desc),
+                checked = AppSettings.gpuRendering,
+                onChange = { AppSettings.updateGpuRendering(it) },
             )
         }
 

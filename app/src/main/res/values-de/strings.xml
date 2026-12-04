@@ -201,6 +201,8 @@
     <string name="garden_desc">Der Garten draußen. Haru, ein flauschiger roter Kater, und Indi Maria, eine weiß-getigerte Katze, sitzen nebeneinander. Indi streichelt Harus Wange mit der Pfote, dann schmiegen sie die Köpfe aneinander.</string>
     <string name="gesture_tips">Schnelle Gesten</string>
     <string name="got_it">Verstanden</string>
+    <string name="gpu_rendering">Mit dem Grafikchip zeichnen (GPU)</string>
+    <string name="gpu_rendering_desc">Viel flüssiger auf großen Leinwänden mit vielen Ebenen. Schalte es aus, falls die Leinwand falsch aussieht; dann zeichnet die CPU wie bisher.</string>
     <string name="gradient_fade_hint">Von der Hauptfarbe zu transparent</string>
     <string name="gradient_to_transparent">Ausblenden</string>
     <string name="gradient_two_colors">Zwei Farben</string>

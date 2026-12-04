@@ -201,6 +201,8 @@
     <string name="garden_desc">窓の外の庭。ふわふわの茶トラのハルと、白とキジトラのインディ・マリアが並んで座っています。インディが前足でハルのほおをなでると、二匹は顔を寄せてすりすりします。</string>
     <string name="gesture_tips">便利なジェスチャー</string>
     <string name="got_it">OK</string>
+    <string name="gpu_rendering">グラフィックチップ（GPU）で描画</string>
+    <string name="gpu_rendering_desc">レイヤーの多い大きなキャンバスでずっと滑らかになります。表示がおかしいときはオフにすると、以前のようにCPUで描画します。</string>
     <string name="gradient_fade_hint">メインカラーから透明へ</string>
     <string name="gradient_to_transparent">フェードアウト</string>
     <string name="gradient_two_colors">2色</string>

@@ -19,12 +19,21 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 
 ## Release notes
 
+### v0.9.0
+
+**New**
+- The layers are now composited on the GPU (OpenGL ES 3.0). Large canvases with many layers stay smooth while you draw, move layers, or change a layer's opacity, blend mode or visibility. Only the area that changed is sent to the GPU and redrawn.
+- Everything looks the same as before: the same 17 blend modes, masks, clipping groups, folder opacity, checkerboard and paper shadow.
+- Settings › Layout and feedback › Draw with the graphics chip (GPU), on by default. If the GPU is unavailable, runs short of memory or reports an error, the app goes back to the CPU on its own, without losing anything.
+
+**Notes**
+- Brush strokes are still drawn by the CPU, in the stroke's area only; drawing them on the GPU is the next step.
+- Wide-color (Display P3) artworks are composited on the CPU for now.
+
 ### v0.8.0
 
 **New**
 - Save as PSD: Canvas and export › Save as PSD (layers), or Export as PSD in an artwork's menu in the gallery. You choose where (Files, Drive…). Every layer keeps its pixels, name, visibility, opacity, blend mode, clipping, lock and mask; folders stay folders. Opens in Photoshop, Krita, GIMP, Procreate, Affinity and others. Wide-color artworks are converted to sRGB.
-
-### v0.7.1
 
 **Fixed**
 - The screen to place your signature had its Cancel and Export buttons under the navigation bar on devices that use the three navigation buttons, so they could not be tapped. It now keeps clear of the bars, like the rest of the app.

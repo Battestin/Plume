@@ -201,6 +201,8 @@
     <string name="garden_desc">窗外的花园。毛茸茸的橘猫 Haru 和白色虎斑猫 Indi Maria 并排坐着。Indi 用爪子轻抚 Haru 的脸颊，然后两只猫凑近，亲昵地蹭蹭头。</string>
     <string name="gesture_tips">快捷手势</string>
     <string name="got_it">知道了</string>
+    <string name="gpu_rendering">使用图形芯片（GPU）绘制</string>
+    <string name="gpu_rendering_desc">在图层多的大画布上流畅得多。若画布显示异常可关闭，届时由 CPU 绘制，与以前相同。</string>
     <string name="gradient_fade_hint">从主色到透明</string>
     <string name="gradient_to_transparent">渐隐</string>
     <string name="gradient_two_colors">双色</string>

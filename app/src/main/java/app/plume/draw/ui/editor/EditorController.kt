@@ -491,7 +491,85 @@ class EditorController(
     private fun renderNow(r: Rect) {
         renderRect.set(r)
         if (!renderRect.intersect(fullRect)) return
+        val g = gpu
+        if (g != null && g.submit(doc, renderRect, { contentOf(it) }, { maskOf(it) })) {
+            // The screen shows the GPU's result; the CPU copy catches up only when asked for.
+            cpuPending.union(renderRect)
+        } else {
+            if (g != null) gpuLost()
+            compositeOnCpu(renderRect)
+        }
+        onInvalidate?.invoke()
+    }
+
+    private fun compositeOnCpu(r: Rect) {
+        renderRect.set(r)
+        if (!renderRect.intersect(fullRect)) return
         compositor.render(doc.layers, renderRect, { doc.shown(it) }, { doc.effectiveOpacity(it) }, { maskOf(it) }) { contentOf(it) }
+    }
+
+    // ---------- GPU compositing ----------
+    // When the GPU composites for the screen, the CPU's flattened image (for the eyedropper,
+    // fill, saving, sharing and time-lapse) is only brought up to date when one of them needs it.
+
+    /** Set while the GPU draws the artwork on screen; null while the CPU does. */
+    var gpu: app.plume.draw.ui.editor.gpu.GpuLink? = null
+        private set
+    /** Called when the GPU stops being used, so the canvas view draws the artwork itself again. */
+    var onGpuOff: (() -> Unit)? = null
+    private val cpuPending = Rect()
+
+    /** The flattened image, up to date. Use this instead of [Compositor.output] directly. */
+    fun composite(): Bitmap {
+        if (!cpuPending.isEmpty) {
+            val r = Rect(cpuPending)
+            cpuPending.setEmpty()
+            val keep = Rect(renderRect)
+            compositeOnCpu(r)
+            renderRect.set(keep)
+        }
+        return compositor.output
+    }
+
+    /** Hands screen drawing to the GPU ([link] non-null) or back to the CPU. */
+    fun attachGpu(link: app.plume.draw.ui.editor.gpu.GpuLink?) {
+        if (gpu === link) return
+        if (link == null) {
+            composite()
+            gpu = null
+            onInvalidate?.invoke()
+            return
+        }
+        composite()
+        gpu = link
+        resendToGpu()
+    }
+
+    /**
+     * Stops using the GPU without touching any pixels (the controller may already be closed).
+     * The CPU image catches up later, when [composite] is asked for it.
+     */
+    fun detachGpu() {
+        gpu = null
+        onGpuOff = null
+    }
+
+    /** Sends every layer to the GPU again (after it lost its textures). */
+    fun resendToGpu() {
+        val g = gpu ?: return
+        g.forget()
+        renderRect.set(fullRect)
+        if (!g.submit(doc, renderRect, { contentOf(it) }, { maskOf(it) })) gpuLost()
+        onInvalidate?.invoke()
+    }
+
+    /** The GPU can't be used: bring the CPU image up to date and let the view draw it. */
+    fun gpuLost() {
+        if (gpu == null) return
+        gpu = null
+        composite()
+        compositeOnCpu(fullRect)
+        onGpuOff?.invoke()
         onInvalidate?.invoke()
     }
 
@@ -849,7 +927,7 @@ class EditorController(
         val ix = x.toInt()
         val iy = y.toInt()
         if (ix !in 0 until doc.width || iy !in 0 until doc.height) return
-        val c = compositor.output.getPixel(ix, iy)
+        val c = composite().getPixel(ix, iy)
         if (Color.alpha(c) == 0) return
         primaryColor = c or 0xFF000000.toInt()
     }
@@ -859,7 +937,7 @@ class EditorController(
         val layer = editableLayer() ?: return
         val ix = x.toInt()
         val iy = y.toInt()
-        val source = if (fillSampleAll) compositor.output else layer.bitmap
+        val source = if (fillSampleAll) composite() else layer.bitmap
         val tol = fillTolerance
         val expand = fillExpand
         val sel = selection
@@ -901,7 +979,7 @@ class EditorController(
 
     internal fun wandAt(x: Float, y: Float) {
         val layer = doc.activeLayer ?: return
-        val source = if (wandSampleAll) compositor.output else layer.bitmap
+        val source = if (wandSampleAll) composite() else layer.bitmap
         val ix = x.toInt()
         val iy = y.toInt()
         val tol = wandTolerance
@@ -1413,7 +1491,7 @@ class EditorController(
     /** Flattened copy of the image for export. */
     fun flattened(): Bitmap {
         render(null)
-        return compositor.output.copy(Bitmap.Config.ARGB_8888, false)
+        return composite().copy(Bitmap.Config.ARGB_8888, false)
     }
 
     fun release() {

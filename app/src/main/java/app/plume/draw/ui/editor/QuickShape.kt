@@ -86,7 +86,7 @@ internal fun EditorController.holdPickAt(x: Float, y: Float) {
     val ix = x.toInt()
     val iy = y.toInt()
     if (ix !in 0 until doc.width || iy !in 0 until doc.height) return
-    val c = compositor.output.getPixel(ix, iy)
+    val c = composite().getPixel(ix, iy)
     if (Color.alpha(c) == 0) return
     primaryColor = c or 0xFF000000.toInt()
     holdPickColor = primaryColor

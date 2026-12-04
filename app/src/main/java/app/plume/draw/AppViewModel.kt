@@ -99,7 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         frameJob = viewModelScope.launch {
             delay(400)
             // A small copy is enough for a video frame and much quicker than copying the canvas.
-            val out = c.compositor.output
+            val out = c.composite()
             val s = minOf(1f, Timelapse.FRAME_SIDE.toFloat() / maxOf(out.width, out.height))
             val frame = Bitmap.createScaledBitmap(out, (out.width * s).toInt().coerceAtLeast(16), (out.height * s).toInt().coerceAtLeast(16), true)
             withContext(Dispatchers.IO) { runCatching { Timelapse.capture(ctx, c.projectId, frame) } }
