@@ -12,8 +12,8 @@ android {
         applicationId = "app.plume.draw"
         minSdk = 29
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.9.0"
+        versionCode = 13
+        versionName = "0.9.1"
     }
 
     // Every build signs with this same key, so a new version installs over the old one.

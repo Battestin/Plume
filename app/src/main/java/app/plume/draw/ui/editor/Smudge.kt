@@ -3,6 +3,7 @@ package app.plume.draw.ui.editor
 import android.graphics.Bitmap
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -69,6 +70,24 @@ private fun squareAround(src: Bitmap, x: Float, y: Float, size: Int): Bitmap {
     return out
 }
 
+/**
+ * A mutable size × size blurred copy of the layer around (x, y). The copy is halved step by step
+ * (each bilinear halving averages 2×2 pixels) so the result is a smooth blur, not blocky aliasing.
+ */
+private fun blurredSquare(src: Bitmap, x: Float, y: Float, size: Int): Bitmap {
+    var cur = squareAround(src, x, y, size)
+    val target = max(2, size / 6)
+    while (cur.width / 2 >= target) {
+        val next = Bitmap.createScaledBitmap(cur, cur.width / 2, cur.height / 2, true)
+        if (next !== cur) cur.recycle()
+        cur = next
+    }
+    val out = Bitmap.createScaledBitmap(cur, size, size, true)
+    val result = if (out.isMutable) out else out.copy(Bitmap.Config.ARGB_8888, true).also { out.recycle() }
+    if (cur !== result) cur.recycle()
+    return result
+}
+
 private fun EditorController.dab(x: Float, y: Float) {
     val s = smudgeSession ?: return
     val layer = s.layer
@@ -77,27 +96,39 @@ private fun EditorController.dab(x: Float, y: Float) {
     val top = y - size / 2f
     val strength = smudgeStrength.coerceIn(0.05f, 1f)
 
-    val piece: Bitmap = when (smudgeMode) {
-        SmudgeMode.SMUDGE -> (s.pickup ?: return).copy(Bitmap.Config.ARGB_8888, true)
-        SmudgeMode.BLUR -> {
-            val under = squareAround(layer.bitmap, x, y, size)
-            val small = Bitmap.createScaledBitmap(under, max(1, size / 6), max(1, size / 6), true)
-            val blurred = Bitmap.createScaledBitmap(small, size, size, true).copy(Bitmap.Config.ARGB_8888, true)
-            under.recycle(); small.recycle()
-            blurred
+    val soft = RectF(0f, 0f, size.toFloat(), size.toFloat())
+    if (smudgeMode == SmudgeMode.BLUR && !layer.alphaLocked) {
+        // Soft round brush shape (and selection) as a mask whose alpha is the local weight.
+        val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val mc = Canvas(mask)
+        mc.drawColor(Color.BLACK)
+        mc.drawBitmap(softStamp, null, soft, dstIn)
+        selection?.let { mc.drawBitmap(it.mask, -left, -top, dstIn) }
+        // result = layer * (1 - w) + blurred * w, with w = mask * strength (premultiplied maths).
+        val blurred = blurredSquare(layer.bitmap, x, y, size)
+        Canvas(blurred).drawBitmap(mask, 0f, 0f, dstIn)
+        val w = (strength * 255).toInt()
+        val layerCanvas = Canvas(layer.bitmap)
+        layerCanvas.drawBitmap(mask, left, top, Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = w; blendMode = BlendMode.DST_OUT })
+        layerCanvas.drawBitmap(blurred, left, top, Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = w; blendMode = BlendMode.PLUS })
+        mask.recycle(); blurred.recycle()
+    } else {
+        val piece: Bitmap = if (smudgeMode == SmudgeMode.SMUDGE) {
+            (s.pickup ?: return).copy(Bitmap.Config.ARGB_8888, true)
+        } else {
+            blurredSquare(layer.bitmap, x, y, size)
         }
+        // Soft round edge, then keep inside the selection.
+        val pc = Canvas(piece)
+        pc.drawBitmap(softStamp, null, soft, dstIn)
+        selection?.let { pc.drawBitmap(it.mask, -left, -top, dstIn) }
+        val p = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            alpha = (strength * 255).toInt()
+            blendMode = if (layer.alphaLocked) BlendMode.SRC_ATOP else BlendMode.SRC_OVER
+        }
+        Canvas(layer.bitmap).drawBitmap(piece, left, top, p)
+        piece.recycle()
     }
-    // Soft round edge, then keep inside the selection.
-    val pc = Canvas(piece)
-    pc.drawBitmap(softStamp, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), dstIn)
-    selection?.let { pc.drawBitmap(it.mask, -left, -top, dstIn) }
-
-    val p = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-        alpha = (strength * 255).toInt()
-        blendMode = if (layer.alphaLocked) BlendMode.SRC_ATOP else BlendMode.SRC_OVER
-    }
-    Canvas(layer.bitmap).drawBitmap(piece, left, top, p)
-    piece.recycle()
 
     // Smudge carries paint: mix what is under the brush into the pickup.
     s.pickup?.let { pickup ->
