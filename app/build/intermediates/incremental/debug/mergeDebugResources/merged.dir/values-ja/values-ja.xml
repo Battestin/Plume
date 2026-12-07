@@ -1,0 +1,788 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:ns1="urn:oasis:names:tc:xliff:document:1.2">
+    <string msgid="5976598919945601918" name="abc_action_bar_home_description">"ホームに戻る"</string>
+    <string msgid="8388173803310557296" name="abc_action_bar_up_description">"前に戻る"</string>
+    <string msgid="3937310113216875497" name="abc_action_menu_overflow_description">"その他のオプション"</string>
+    <string msgid="4692188335987374352" name="abc_action_mode_done">"完了"</string>
+    <string msgid="1189761859438369441" name="abc_activity_chooser_view_see_all">"すべて表示"</string>
+    <string msgid="2165779757652331008" name="abc_activitychooserview_choose_application">"アプリの選択"</string>
+    <string msgid="4215997306490295099" name="abc_capital_off">"OFF"</string>
+    <string msgid="884982626291842264" name="abc_capital_on">"ON"</string>
+    <string msgid="8833365367933412986" name="abc_menu_alt_shortcut_label">"Alt+"</string>
+    <string msgid="2223301931652355242" name="abc_menu_ctrl_shortcut_label">"Ctrl+"</string>
+    <string msgid="838001238306846836" name="abc_menu_delete_shortcut_label">"Delete"</string>
+    <string msgid="7986526966204849475" name="abc_menu_enter_shortcut_label">"Enter"</string>
+    <string msgid="375214403600139847" name="abc_menu_function_shortcut_label">"Function+"</string>
+    <string msgid="4192209724446364286" name="abc_menu_meta_shortcut_label">"Meta+"</string>
+    <string msgid="4741552369836443843" name="abc_menu_shift_shortcut_label">"Shift+"</string>
+    <string msgid="5473865519181928982" name="abc_menu_space_shortcut_label">"Space"</string>
+    <string msgid="6180552449598693998" name="abc_menu_sym_shortcut_label">"Sym+"</string>
+    <string msgid="5520303668377388990" name="abc_prepend_shortcut_label">"Menu+"</string>
+    <string msgid="7208076849092622260" name="abc_search_hint">"検索…"</string>
+    <string msgid="3741173234950517107" name="abc_searchview_description_clear">"検索キーワードを削除"</string>
+    <string msgid="693312494995508443" name="abc_searchview_description_query">"検索キーワード"</string>
+    <string msgid="3417662926640357176" name="abc_searchview_description_search">"検索"</string>
+    <string msgid="1486535517437947103" name="abc_searchview_description_submit">"検索キーワードを送信"</string>
+    <string msgid="2293578557972875415" name="abc_searchview_description_voice">"音声検索"</string>
+    <string msgid="8875138169939072951" name="abc_shareactionprovider_share_with">"共有"</string>
+    <string msgid="9055268688411532828" name="abc_shareactionprovider_share_with_application">"<ns1:g id="APPLICATION_NAME">%s</ns1:g>と共有"</string>
+    <string msgid="1656852541809559762" name="abc_toolbar_collapse_description">"折りたたむ"</string>
+    <string name="add">追加</string>
+    <string name="add_current_color">現在の色を追加</string>
+    <string name="add_layer">レイヤーを追加</string>
+    <string name="add_mask">マスクを追加</string>
+    <string name="add_mask_from_selection">選択範囲からマスクを追加</string>
+    <string name="add_text">テキストを追加</string>
+    <string name="adjust">調整</string>
+    <string name="adjust_scope_layer">レイヤー「%1$s」全体を変更します。</string>
+    <string name="adjust_scope_selection">「%1$s」の選択範囲だけを変更します。</string>
+    <string name="adjustments">色調補正</string>
+    <string name="advanced">詳細設定</string>
+    <string name="all">すべて</string>
+    <string name="angle">角度</string>
+    <string name="apply">適用</string>
+    <string name="apply_mask">適用</string>
+    <string name="assist_note">定規と対称はブラシと消しゴムに適用されます。ここでいつでもオフにできます。</string>
+    <string name="assist_title">補助とガイド</string>
+    <string name="atelier">アトリエ</string>
+    <string name="atelier_hint_empty">イーゼルをタップして最初のキャンバスを始めましょう</string>
+    <string name="atelier_hint_empty_studio">テーブルの紙をタップして最初のキャンバスを始めましょう</string>
+    <string name="atelier_hint_works">作品: %1$d · 壁をタップして表示</string>
+    <string name="atelier_hint_works_studio">作品：%1$d点 · テーブルの下の木箱に</string>
+    <string name="atelier_seasons">アトリエの季節</string>
+    <string name="back">戻る</string>
+    <string name="back_to_atelier">アトリエに戻る</string>
+    <string name="back_to_brushes">ブラシ一覧に戻る</string>
+    <string name="back_to_gallery">ギャラリーに戻る</string>
+    <string name="back_to_layers">レイヤーに戻る</string>
+    <string name="background">背景</string>
+    <string name="bg_black">黒</string>
+    <string name="bg_blurred">ぼかし</string>
+    <string name="bg_white">白</string>
+    <string name="blend_add">加算</string>
+    <string name="blend_color">カラー</string>
+    <string name="blend_color_burn">焼き込みカラー</string>
+    <string name="blend_color_dodge">覆い焼きカラー</string>
+    <string name="blend_darken">比較（暗）</string>
+    <string name="blend_difference">差の絶対値</string>
+    <string name="blend_exclusion">除外</string>
+    <string name="blend_hard_light">ハードライト</string>
+    <string name="blend_hue">色相</string>
+    <string name="blend_lighten">比較（明）</string>
+    <string name="blend_luminosity">輝度</string>
+    <string name="blend_mode">合成モード</string>
+    <string name="blend_multiply">乗算</string>
+    <string name="blend_normal">通常</string>
+    <string name="blend_overlay">オーバーレイ</string>
+    <string name="blend_saturation">彩度</string>
+    <string name="blend_screen">スクリーン</string>
+    <string name="blend_soft_light">ソフトライト</string>
+    <string name="block_screenshots">スクリーンショットを禁止</string>
+    <string name="block_screenshots_desc">スクリーンショット・画面録画・最近のアプリのプレビューに表示しません。</string>
+    <string name="blur">ぼかし</string>
+    <string name="blur_mode">ぼかし</string>
+    <string name="bold">太字</string>
+    <string name="brightness">明るさ</string>
+    <string name="brush_airbrush">エアブラシ</string>
+    <string name="brush_bench">ブラシ作業台</string>
+    <string name="brush_bench_desc">ブラシと色を試し、作り、調整</string>
+    <string name="brush_brush_pen">筆ペン</string>
+    <string name="brush_chalk">チョーク</string>
+    <string name="brush_charcoal">木炭</string>
+    <string name="brush_copy">%1$s のコピー</string>
+    <string name="brush_dip_pen">つけペン</string>
+    <string name="brush_fine_liner">ミリペン</string>
+    <string name="brush_flat">平筆</string>
+    <string name="brush_hard_round">円・硬め</string>
+    <string name="brush_marker">マーカー</string>
+    <string name="brush_opacity">ブラシの不透明度</string>
+    <string name="brush_pencil">鉛筆</string>
+    <string name="brush_pixel">ドット</string>
+    <string name="brush_size">ブラシサイズ</string>
+    <string name="brush_soft_pencil">やわらか鉛筆</string>
+    <string name="brush_soft_round">円・やわらか</string>
+    <string name="brush_studio">ブラシスタジオ</string>
+    <string name="brush_wash">にじみ</string>
+    <string name="brushes">ブラシ</string>
+    <string msgid="881409763997275156" name="call_notification_answer_action">"応答"</string>
+    <string msgid="8793775615905189152" name="call_notification_answer_video_action">"ビデオ"</string>
+    <string msgid="3229508546291798546" name="call_notification_decline_action">"拒否"</string>
+    <string msgid="2659457946726154263" name="call_notification_hang_up_action">"通話終了"</string>
+    <string msgid="6107532579223922871" name="call_notification_incoming_text">"着信"</string>
+    <string msgid="8623827134497363134" name="call_notification_ongoing_text">"通話中"</string>
+    <string msgid="59049573811482460" name="call_notification_screening_text">"着信をスクリーニング中"</string>
+    <string name="cancel">キャンセル</string>
+    <string name="canvas">キャンバス</string>
+    <string name="canvas_and_export">キャンバスと書き出し</string>
+    <string name="canvas_change_desc">キャンバスサイズが変わり、元に戻せません。先に作品を保存します。</string>
+    <string name="canvas_change_title">キャンバスを変更しますか？</string>
+    <string name="canvas_size">キャンバスサイズ</string>
+    <string name="canvas_size_desc">キャンバス、%1$d × %2$d ピクセル</string>
+    <string name="canvas_size_now">現在 %1$d × %2$d px</string>
+    <string name="cat_airbrush">エアブラシ</string>
+    <string name="cat_custom">カスタム</string>
+    <string name="cat_haru">ハル</string>
+    <string name="cat_indi">インディ・マリア</string>
+    <string name="cat_ink">インク</string>
+    <string name="cat_paint">ペイント</string>
+    <string name="cat_pixel">ドット</string>
+    <string name="cat_sketch">スケッチ</string>
+    <string name="cat_texture">テクスチャ</string>
+    <string name="category">カテゴリ</string>
+    <string name="change_brush">ブラシを変更</string>
+    <string name="choose_photo">写真を選ぶ</string>
+    <string name="choose_reference">参考画像を選ぶ</string>
+    <string name="clear">消去</string>
+    <string name="clear_pad">試し描きを消去</string>
+    <string name="clip_to_below">クリッピング</string>
+    <string name="clip_to_below_desc">下のレイヤーに描画がある部分だけ表示されます。</string>
+    <string msgid="406453423630273620" name="close_drawer">"ナビゲーションメニューを閉じる"</string>
+    <string name="close_named">%1$sを閉じる</string>
+    <string msgid="7573152094250666567" name="close_sheet">"シートを閉じる"</string>
+    <string name="collapse">折りたたむ</string>
+    <string name="collapsed">折りたたみ</string>
+    <string name="color">カラー</string>
+    <string name="color_named">カラー #%1$s、カラーピッカーを開く</string>
+    <string name="color_p3">広色域 (Display P3)</string>
+    <string name="color_p3_desc">広色域は写真の鮮やかな赤や緑を保ち、対応する画面で表示します。書き出した画像には P3 プロファイルが付きます。Web 用には標準がおすすめです。</string>
+    <string name="color_picker">カラーピッカー</string>
+    <string name="color_space">色空間</string>
+    <string name="color_square_desc">彩度と明るさの四角</string>
+    <string name="color_srgb">標準 (sRGB)</string>
+    <string name="color_triangle_desc">色相リングと彩度・明るさの三角形</string>
+    <string name="continue_label">続ける</string>
+    <string name="contrast">コントラスト</string>
+    <string name="copies">コピー数</string>
+    <string name="copy_aids">参照から写す</string>
+    <string name="copy_aids_need_reference">ライトテーブルと参照側のグリッドを使うには、参照画像を開いてください。</string>
+    <string name="copy_aids_settings">写す設定…</string>
+    <string name="copy_grid">写し用グリッド</string>
+    <string name="copy_grid_desc">キャンバスと参照に同じ番号付きのマス目を表示し、1マスずつ写せます。</string>
+    <string name="corner_bottom_left">左下</string>
+    <string name="corner_bottom_right">右下</string>
+    <string name="corner_top_left">左上</string>
+    <string name="corner_top_right">右上</string>
+    <string name="cover_edges">境界を埋める</string>
+    <string name="create">作成</string>
+    <string name="create_canvas">キャンバスを作成</string>
+    <string name="crop_to_selection">切り抜き</string>
+    <string name="curve_custom">カスタム</string>
+    <string name="curve_firm">強め</string>
+    <string name="curve_normal">標準</string>
+    <string name="curve_soft">軽め</string>
+    <string name="custom_size">カスタムサイズ</string>
+    <string msgid="8038256446254964252" name="default_error_message">"入力値が無効です"</string>
+    <string msgid="6312721426453364202" name="default_popup_window_title">"ポップアップウィンドウ"</string>
+    <string name="default_size">標準サイズ</string>
+    <string name="delete">削除</string>
+    <string name="delete_artwork_desc">この作品とレイヤーを端末から削除します。元に戻せません。</string>
+    <string name="delete_artwork_title">「%1$s」を削除しますか？</string>
+    <string name="delete_layers_desc">取り消すと元に戻せます。</string>
+    <string name="delete_layers_title">選択したレイヤーを削除しますか？（%1$d）</string>
+    <string name="delete_mask">マスクを削除</string>
+    <string name="delete_named">%1$s を削除</string>
+    <string name="deselect">選択解除</string>
+    <string name="done">完了</string>
+    <string name="dpi_value">%1$d DPI</string>
+    <string name="drag_corners_hint">角をドラッグしてサイズ変更</string>
+    <string name="drag_to_move">ドラッグして %1$s を移動</string>
+    <string name="drawing_canvas">描画キャンバス</string>
+    <string msgid="1890207353314751437" name="dropdown_menu">"プルダウン メニュー"</string>
+    <string name="duplicate">複製</string>
+    <string name="easel_new_canvas">イーゼル: 新しいキャンバスを始める</string>
+    <string name="edit">編集</string>
+    <string name="edit_brush_named">%1$sを編集</string>
+    <string name="edit_vanishing_points">消失点を動かす</string>
+    <string name="edit_vanishing_points_desc">オンの間はキャンバス上のオレンジの点をドラッグできます。描くときはオフに。</string>
+    <string name="editing_mask">マスクに描画中</string>
+    <string name="erase">消去</string>
+    <string name="eraser_pixel">ピクセル消しゴム</string>
+    <string name="eraser_pixel_hint">なぞった所だけ消す</string>
+    <string name="eraser_stroke">ストローク単位の消しゴム</string>
+    <string name="eraser_stroke_hint">タッチした線をまるごと消す</string>
+    <string name="eraser_tip">消しゴムの先端</string>
+    <string name="exit_focus">フォーカスを終了</string>
+    <string name="expand">展開</string>
+    <string name="expanded">展開</string>
+    <string name="export">書き出し</string>
+    <string name="export_jpg">JPGで書き出す</string>
+    <string name="export_png">PNGで書き出す</string>
+    <string name="export_project_file">プロジェクトファイルを保存 (.plume)</string>
+    <string name="export_psd">PSDで保存（レイヤー付き）</string>
+    <string name="export_psd_desc">レイヤー、フォルダ、マスク、合成モードをすべて保持。Photoshop、Krita、GIMP、Procreate などで開けます。</string>
+    <string name="export_psd_menu">PSDで書き出す（レイヤー付き）</string>
+    <string name="export_video">タイムラプス動画を書き出す</string>
+    <string name="fewer_layers">レイヤーを減らす</string>
+    <string name="file_format">ファイル形式</string>
+    <string name="fill">塗りつぶし</string>
+    <string name="firmness">強さ</string>
+    <string name="fit_view">画面に合わせる</string>
+    <string name="flip_h_short">左右反転</string>
+    <string name="flip_horizontal">左右反転</string>
+    <string name="flip_v_short">上下反転</string>
+    <string name="flip_vertical">上下反転</string>
+    <string name="flip_view">表示を反転</string>
+    <string name="flow">流量</string>
+    <string name="focus_mode">フォーカスモード（UIを隠す）</string>
+    <string name="folder">フォルダ</string>
+    <string name="folder_n">フォルダ %1$d</string>
+    <string name="font_hand">手書き</string>
+    <string name="font_mono">等幅</string>
+    <string name="font_sans">ゴシック</string>
+    <string name="font_serif">明朝</string>
+    <string name="framing">形</string>
+    <string name="framing_original">オリジナル</string>
+    <string name="framing_portrait">4:5</string>
+    <string name="framing_square">1:1</string>
+    <string name="framing_story">ストーリー 9:16</string>
+    <string name="gallery">ギャラリー</string>
+    <string name="garden_close">アトリエに戻る</string>
+    <string name="garden_desc">窓の外の庭。ふわふわの茶トラのハルと、白とキジトラのインディ・マリアが並んで座っています。インディが前足でハルのほおをなでると、二匹は顔を寄せてすりすりします。</string>
+    <string name="gesture_tips">便利なジェスチャー</string>
+    <string name="got_it">OK</string>
+    <string name="gpu_rendering">グラフィックチップ（GPU）で描画</string>
+    <string name="gpu_rendering_desc">レイヤーの多い大きなキャンバスでずっと滑らかになります。表示がおかしいときはオフにすると、以前のようにCPUで描画します。</string>
+    <string name="gradient_fade_hint">メインカラーから透明へ</string>
+    <string name="gradient_to_transparent">フェードアウト</string>
+    <string name="gradient_two_colors">2色</string>
+    <string name="gradient_two_hint">メインカラーからサブカラーへ</string>
+    <string name="grid">グリッド</string>
+    <string name="grid_columns">列</string>
+    <string name="grid_rows">行</string>
+    <string name="grid_size">グリッドサイズ</string>
+    <string name="guides">ガイド</string>
+    <string name="hang_in_atelier">アトリエに飾る</string>
+    <string name="haptics">触覚フィードバック</string>
+    <string name="haptics_desc">ツールやオプションの切り替え時に軽く振動します。</string>
+    <string name="hardness">硬さ</string>
+    <string name="height">高さ</string>
+    <string name="helpers">長押しジェスチャー</string>
+    <string name="hex">16進</string>
+    <string name="hex_color">16進カラー</string>
+    <string name="hide">非表示</string>
+    <string name="hide_named">%1$sを非表示</string>
+    <string name="hint_brushes">ブラシ</string>
+    <string name="hint_continue">続ける</string>
+    <string name="hint_start">ここから</string>
+    <string name="hold_eyedropper">長押しで色を取得</string>
+    <string name="hold_eyedropper_desc">キャンバスを押したまま止めると、その下の色を取得します。</string>
+    <string name="hold_shape">クイックシェイプ</string>
+    <string name="hold_shape_desc">線の終わりで止めると、直線・円・楕円に整えます。</string>
+    <string name="home_classic">クラシックなアトリエ</string>
+    <string name="home_classic_desc">腰壁の壁、フレンチドア、作品の壁</string>
+    <string name="home_scene">ホーム画面</string>
+    <string name="home_studio">ガラスのスタジオ</string>
+    <string name="home_studio_desc">作業台の椅子から見た眺め。まわりは庭</string>
+    <string name="hud_adjust_applied">補正を適用しました</string>
+    <string name="hud_alpha_lock_off">透明部分の保護 オフ</string>
+    <string name="hud_alpha_lock_on">透明部分の保護 オン：描画の内側だけに塗れます</string>
+    <string name="hud_back_to_tool">%1$sに戻りました</string>
+    <string name="hud_blend">合成：%1$s</string>
+    <string name="hud_brush_deleted">ブラシを削除: %1$s</string>
+    <string name="hud_brush_duplicated">ブラシを複製しました</string>
+    <string name="hud_brush_reset">ブラシを初期化しました</string>
+    <string name="hud_brushes_reset">標準ブラシを復元しました</string>
+    <string name="hud_canvas_changed">キャンバスを %1$d × %2$d px にしました</string>
+    <string name="hud_canvas_flipped_h">キャンバスを左右反転</string>
+    <string name="hud_canvas_flipped_v">キャンバスを上下反転</string>
+    <string name="hud_clipping_off">クリッピング オフ</string>
+    <string name="hud_clipping_on">下のレイヤーでクリッピング</string>
+    <string name="hud_color_added">パレットに追加しました</string>
+    <string name="hud_color_picked">%1$sを取得</string>
+    <string name="hud_copy_grid_off">写し用グリッド オフ</string>
+    <string name="hud_copy_grid_on">写し用グリッド オン</string>
+    <string name="hud_deselected">選択を解除しました</string>
+    <string name="hud_editing_layer">レイヤーへの描画に戻りました</string>
+    <string name="hud_editing_mask">マスクに描画: ブラシで隠し、消しゴムで戻す</string>
+    <string name="hud_eraser_on">消しゴム</string>
+    <string name="hud_filled">塗りつぶしました</string>
+    <string name="hud_folder_created">フォルダを作成しました</string>
+    <string name="hud_folder_ungrouped">フォルダを解除（レイヤーは残ります）</string>
+    <string name="hud_hold_pick_off">長押しで色を取得：オフ</string>
+    <string name="hud_hold_pick_on">長押しで色を取得：オン</string>
+    <string name="hud_hold_shape_off">クイックシェイプ：オフ</string>
+    <string name="hud_hold_shape_on">クイックシェイプ：オン</string>
+    <string name="hud_image_imported">画像を新規レイヤーに追加しました</string>
+    <string name="hud_layer_added">レイヤーを追加しました</string>
+    <string name="hud_layer_cleared">レイヤーを消去しました</string>
+    <string name="hud_layer_deleted">%1$sを削除しました</string>
+    <string name="hud_layer_duplicated">レイヤーを複製しました</string>
+    <string name="hud_layer_hidden">%1$sを非表示</string>
+    <string name="hud_layer_locked">%1$sをロック</string>
+    <string name="hud_layer_merged">%1$sに結合しました</string>
+    <string name="hud_layer_moved">レイヤーを移動しました</string>
+    <string name="hud_layer_moved_down">下に移動</string>
+    <string name="hud_layer_moved_up">上に移動</string>
+    <string name="hud_layer_renamed">名前を変更しました</string>
+    <string name="hud_layer_shown">%1$sを表示</string>
+    <string name="hud_layer_unlocked">%1$sのロックを解除</string>
+    <string name="hud_layers_deleted">レイヤーを削除: %1$d</string>
+    <string name="hud_layers_hidden">レイヤーを非表示: %1$d</string>
+    <string name="hud_layers_shown">レイヤーを表示: %1$d</string>
+    <string name="hud_left_folder">フォルダから出しました</string>
+    <string name="hud_light_table_off">ライトテーブル オフ</string>
+    <string name="hud_light_table_on">ライトテーブル オン</string>
+    <string name="hud_mask_added">マスクを追加: ブラシで隠し、消しゴムで戻す</string>
+    <string name="hud_mask_applied">マスクをレイヤーに適用しました</string>
+    <string name="hud_mask_deleted">マスクを削除しました</string>
+    <string name="hud_mask_from_selection">マスクを追加: 選択範囲だけ表示</string>
+    <string name="hud_mask_inverted">マスクを反転しました</string>
+    <string name="hud_mask_off">マスク オフ</string>
+    <string name="hud_mask_on">マスク オン</string>
+    <string name="hud_moved_to_folder">フォルダに移動しました</string>
+    <string name="hud_opacity">不透明度 %1$d%%</string>
+    <string name="hud_palette_from_reference">参考画像からパレットを作成しました</string>
+    <string name="hud_redo">やり直し</string>
+    <string name="hud_ruler">定規：%1$s</string>
+    <string name="hud_selected_all">すべて選択しました</string>
+    <string name="hud_selection_erased">選択範囲を消去しました</string>
+    <string name="hud_selection_inverted">選択範囲を反転しました</string>
+    <string name="hud_strokes_erased">ストロークを消去：%1$d</string>
+    <string name="hud_stylus_only_auto">ペンを検出：ペンだけで描画します（設定で変更可）</string>
+    <string name="hud_symmetry">対称：%1$s</string>
+    <string name="hud_text_added">テキストを追加：位置を調整してください</string>
+    <string name="hud_transform_applied">変形を確定しました</string>
+    <string name="hud_transform_cancelled">変形をキャンセルしました</string>
+    <string name="hud_undo">取り消しました</string>
+    <string name="hud_view_fit">画面に合わせました</string>
+    <string name="hud_view_flipped">表示を反転しました</string>
+    <string name="hud_view_unflipped">表示を元に戻しました</string>
+    <string name="hue">色相</string>
+    <string name="hung_in_atelier">アトリエに展示中</string>
+    <string name="import_image">画像をレイヤーとして読み込む</string>
+    <string name="import_project">プロジェクトファイルを開く (.plume)</string>
+    <string msgid="6827826412747255547" name="in_progress">"処理しています"</string>
+    <string msgid="7933458017204019916" name="indeterminate">"一部 ON"</string>
+    <string name="invert_mask">反転</string>
+    <string name="invert_selection">選択範囲を反転</string>
+    <string name="italic">斜体</string>
+    <string name="keep_one_layer">レイヤーは最低 1 つ必要です。1 つの選択を外すと残りを削除できます。</string>
+    <string name="keep_proportions">縦横比を保持</string>
+    <string name="language">言語</string>
+    <string name="language_note">Android 13以降では、システム設定のアプリ情報からも変更できます。</string>
+    <string name="layer_color">彩色</string>
+    <string name="layer_copy">%1$s のコピー</string>
+    <string name="layer_imported">読み込んだ画像</string>
+    <string name="layer_ink">ペン入れ</string>
+    <string name="layer_n">レイヤー %1$d</string>
+    <string name="layer_options">レイヤーのオプション</string>
+    <string name="layer_paper">用紙</string>
+    <string name="layer_paper_lines">罫線</string>
+    <string name="layer_photo">写真</string>
+    <string name="layer_sketch">下描き</string>
+    <string name="layer_texture">紙の質感</string>
+    <string name="layers">レイヤー</string>
+    <string name="layers_count">レイヤー: %1$d</string>
+    <string name="layout_and_feedback">レイアウトとフィードバック</string>
+    <string name="left_handed">左利きレイアウト</string>
+    <string name="left_handed_desc">スライダーを右端、パネルを左側に配置します。</string>
+    <string name="light_table">ライトテーブル</string>
+    <string name="light_table_chip">ライトテーブル · %1$d%%</string>
+    <string name="light_table_desc">参照をキャンバスに重ねてなぞれます。作品の一部にはなりません。</string>
+    <string name="lines_dots">ドット</string>
+    <string name="lines_grid">方眼</string>
+    <string name="lines_lined">罫線</string>
+    <string name="lock_named">%1$sをロック</string>
+    <string name="lock_transparency">透明部分を保護</string>
+    <string name="lock_transparency_desc">このレイヤーで描画済みの部分にだけ塗れます。</string>
+    <string msgid="2988463736136100848" name="m3c_bottom_sheet_collapse_description">"ボトムシートを折りたたみます"</string>
+    <string msgid="1555567894577437024" name="m3c_bottom_sheet_dismiss_description">"ボトムシートを閉じます"</string>
+    <string msgid="8403354765404029791" name="m3c_bottom_sheet_drag_handle_description">"ドラッグ ハンドル"</string>
+    <string msgid="6670819569745899763" name="m3c_bottom_sheet_expand_description">"ボトムシートを開きます"</string>
+    <string msgid="3010635850035863127" name="m3c_bottom_sheet_pane_title">"ボトムシート"</string>
+    <string msgid="8166741421776570875" name="m3c_date_input_headline">"入力された日付"</string>
+    <string msgid="229313757840775812" name="m3c_date_input_headline_description">"入力された日付: %1$s"</string>
+    <string msgid="6116910750161463197" name="m3c_date_input_invalid_for_pattern">"想定パターンと一致しない日付: %1$s"</string>
+    <string msgid="2521768508935305279" name="m3c_date_input_invalid_not_allowed">"許可されない日付: %1$s"</string>
+    <string msgid="7052898923934555305" name="m3c_date_input_invalid_year_range">"想定される年の範囲（%1$s～%2$s）から日付が外れています"</string>
+    <string msgid="2895559812010326913" name="m3c_date_input_label">"日付"</string>
+    <string msgid="1237013946323089826" name="m3c_date_input_no_input_description">"なし"</string>
+    <string msgid="7306227249789210568" name="m3c_date_input_title">"日付の選択"</string>
+    <string msgid="7605002211875882969" name="m3c_date_picker_headline">"選択した日付"</string>
+    <string msgid="3664277305226978227" name="m3c_date_picker_headline_description">"現在の選択: %1$s"</string>
+    <string msgid="8436650776581492840" name="m3c_date_picker_navigate_to_year_description">"年に移動 %1$s"</string>
+    <string msgid="5811000998184572395" name="m3c_date_picker_no_selection_description">"なし"</string>
+    <string msgid="7813882352367152251" name="m3c_date_picker_scroll_to_earlier_years">"これより前の年を表示するにはスクロールしてください"</string>
+    <string msgid="5727367015496556177" name="m3c_date_picker_scroll_to_later_years">"これより後の年を表示するにはスクロールしてください"</string>
+    <string msgid="1804346892470238807" name="m3c_date_picker_switch_to_calendar_mode">"カレンダー入力モードに切り替え"</string>
+    <string msgid="395627960681594326" name="m3c_date_picker_switch_to_day_selection">"スワイプして年を選択するか、タップして日付の選択に戻ります"</string>
+    <string msgid="2219746470065162704" name="m3c_date_picker_switch_to_input_mode">"テキスト入力モードに切り替え"</string>
+    <string msgid="7142101321095356500" name="m3c_date_picker_switch_to_next_month">"翌月に変更"</string>
+    <string msgid="228438865139394590" name="m3c_date_picker_switch_to_previous_month">"前月に変更"</string>
+    <string msgid="791651718641787594" name="m3c_date_picker_switch_to_year_selection">"年の選択に切り替え"</string>
+    <string msgid="7430790972741451689" name="m3c_date_picker_title">"日付の選択"</string>
+    <string msgid="3199387177749801575" name="m3c_date_picker_today_description">"今日"</string>
+    <string msgid="2068382232816991922" name="m3c_date_picker_year_picker_pane_title">"年の選択ツールの表示"</string>
+    <string msgid="3190049423327661366" name="m3c_date_range_input_invalid_range_input">"入力された期間は無効です"</string>
+    <string msgid="3148384720560189467" name="m3c_date_range_input_title">"日付の入力"</string>
+    <string msgid="2138321128465719402" name="m3c_date_range_picker_day_in_range">"範囲内"</string>
+    <string msgid="4947636797751277713" name="m3c_date_range_picker_end_headline">"終了日"</string>
+    <string msgid="602077859540990149" name="m3c_date_range_picker_scroll_to_next_month">"翌月を表示するにはスクロールしてください"</string>
+    <string msgid="4592174524846109496" name="m3c_date_range_picker_scroll_to_previous_month">"前月を表示するにはスクロールしてください"</string>
+    <string msgid="4665981448952749820" name="m3c_date_range_picker_start_headline">"開始日"</string>
+    <string msgid="3134165431120340385" name="m3c_date_range_picker_title">"日付の選択"</string>
+    <string msgid="7617233117134790350" name="m3c_dialog">"ダイアログ"</string>
+    <string msgid="3177828188723359358" name="m3c_dropdown_menu_collapsed">"閉じています"</string>
+    <string msgid="2360841780724299882" name="m3c_dropdown_menu_expanded">"開いています"</string>
+    <string msgid="8687821690726149911" name="m3c_dropdown_menu_toggle">"プルダウン メニューを切り替えます"</string>
+    <string msgid="6152806324422087846" name="m3c_search_bar_search">"検索"</string>
+    <string msgid="6152755701819882931" name="m3c_snackbar_dismiss">"閉じる"</string>
+    <string msgid="7655536806087401899" name="m3c_suggestions_available">"検索候補は次のとおりです"</string>
+    <string msgid="2786685010796619560" name="m3c_time_picker_am">"AM"</string>
+    <string msgid="2349193472625211372" name="m3c_time_picker_hour">"時間"</string>
+    <string msgid="9179527532316922345" name="m3c_time_picker_hour_24h_suffix">"%1$d 時間"</string>
+    <string msgid="8876759303332837035" name="m3c_time_picker_hour_selection">"時刻を選択"</string>
+    <string msgid="3458167507790628988" name="m3c_time_picker_hour_suffix">"%1$d 時"</string>
+    <string msgid="6973808109666874069" name="m3c_time_picker_hour_text_field">"（時間単位）"</string>
+    <string msgid="4313071914266462005" name="m3c_time_picker_minute">"分"</string>
+    <string msgid="4699133535056739733" name="m3c_time_picker_minute_selection">"分を選択"</string>
+    <string msgid="5064177921781937179" name="m3c_time_picker_minute_suffix">"%1$d 分"</string>
+    <string msgid="7661234488295443182" name="m3c_time_picker_minute_text_field">"（分単位）"</string>
+    <string msgid="5865171949528594571" name="m3c_time_picker_period_toggle_description">"午前または午後を選択"</string>
+    <string msgid="6616362054113087709" name="m3c_time_picker_pm">"PM"</string>
+    <string msgid="1805687647081129904" name="m3c_tooltip_long_press_label">"ツールチップを表示"</string>
+    <string msgid="5460405025248574620" name="m3c_tooltip_pane_description">"ツールチップ"</string>
+    <string name="make_narrower">幅を狭める</string>
+    <string name="make_shorter">低くする</string>
+    <string name="make_taller">高くする</string>
+    <string name="make_wider">幅を広げる</string>
+    <string name="making_video">動画を作成中… %1$d%%</string>
+    <string name="mask">マスク</string>
+    <string name="mask_desc">マスクはレイヤーの一部を消さずに隠すので、いつでも戻せます。</string>
+    <string name="mask_hint">ブラシで隠す・消しゴムで戻す</string>
+    <string name="mask_of">%1$s のマスク</string>
+    <string name="merge_down">結合</string>
+    <string name="more">その他</string>
+    <string name="more_layers">レイヤーを増やす</string>
+    <string name="more_options">その他</string>
+    <string name="move_down">下へ</string>
+    <string name="move_to_folder">%1$sへ移動</string>
+    <string name="move_up">上へ</string>
+    <string name="msg_atelier_full">アトリエに飾れるのは%1$d点までです。先に1点外してください。</string>
+    <string name="msg_canvas_change_failed">キャンバスを変更できませんでした（メモリ不足？）</string>
+    <string name="msg_drag_gradient">キャンバス上をドラッグしてグラデーションを置きます</string>
+    <string name="msg_export_failed">書き出しに失敗しました</string>
+    <string name="msg_import_failed">画像を読み込めませんでした</string>
+    <string name="msg_layer_hidden">「%1$s」は非表示です。レイヤーで表示すると描けます。</string>
+    <string name="msg_layer_locked">「%1$s」はロック中です。レイヤーで解除してください。</string>
+    <string name="msg_mask_tools">マスクではブラシか消しゴムを使います。レイヤーに戻るには「完了」をタップします。</string>
+    <string name="msg_need_one_layer">キャンバスには1つ以上のレイヤーが必要です</string>
+    <string name="msg_need_reference">先に参照画像を開いてください。</string>
+    <string name="msg_no_layer_below">下に結合できるレイヤーがありません</string>
+    <string name="msg_no_memory_open">メモリ不足のため作品を開けません。</string>
+    <string name="msg_no_memory_size">%1$d × %2$d のキャンバスにはメモリが足りません。小さいサイズを試してください。</string>
+    <string name="msg_no_strokes_to_erase">このレイヤーに消せるストロークがありません。塗りつぶし・ピクセル消去・編集の後はピクセルになります。</string>
+    <string name="msg_nothing_selected">何も選択されていません</string>
+    <string name="msg_nothing_to_transform">「%1$s」に変形できるものがありません</string>
+    <string name="msg_open_failed">作品を開けませんでした。</string>
+    <string name="msg_project_exported">プロジェクトファイルを保存しました</string>
+    <string name="msg_project_import_failed">このファイルは Plume のプロジェクトとして開けませんでした。</string>
+    <string name="msg_project_imported">プロジェクトをギャラリーに追加しました</string>
+    <string name="msg_psd_saved">PSDで保存しました</string>
+    <string name="msg_safe_start">前回 Plume が予期せず終了したため、ホーム画面を簡易表示で開きました。</string>
+    <string name="msg_save_failed">保存に失敗しました：%1$s</string>
+    <string name="msg_saved_to_pictures">ピクチャ/Plume に保存しました</string>
+    <string name="msg_select_layer">先にレイヤーを選んでください</string>
+    <string name="msg_stylus_hint">ペンを検出しました。ペンだけで描くには設定で「S Penのみ」をオンにしてください。</string>
+    <string name="msg_tap_canvas_fill">キャンバスをタップして塗りつぶします</string>
+    <string name="msg_tap_inside_selection">選択範囲の内側をタップしてください</string>
+    <string name="msg_timelapse_empty">先に少し描いてください。動画には2コマ以上必要です。</string>
+    <string name="msg_video_saved">ムービー/Plume に保存しました</string>
+    <string name="my_artworks">マイ作品</string>
+    <string name="n_selected">選択中: %1$d</string>
+    <string name="name">名前</string>
+    <string msgid="542007171693138492" name="navigation_menu">"ナビゲーションメニュー"</string>
+    <string name="new_brush">新規ブラシ</string>
+    <string name="new_brush_name">マイブラシ</string>
+    <string name="new_canvas">新規キャンバス</string>
+    <string name="new_canvas_subtitle">イーゼルにキャンバスを置きましょう</string>
+    <string name="new_folder">このレイヤーで新規フォルダ</string>
+    <string name="new_folder_with_selected">これらで新規フォルダー</string>
+    <string name="new_palette">新規パレット</string>
+    <string name="new_palette_name">マイパレット</string>
+    <string name="no_artworks">まだ作品がありません</string>
+    <string name="no_artworks_desc">新しいキャンバスで描き始めましょう。作品は端末に自動保存されます。</string>
+    <string name="no_brushes_match">「%1$s」に一致するブラシはありません。</string>
+    <string msgid="6610465462668679431" name="not_selected">"未選択"</string>
+    <string name="off">オフ</string>
+    <string name="opacity">不透明度</string>
+    <string name="open">開く</string>
+    <string name="open_gallery">ギャラリーを開く</string>
+    <string name="open_named">%1$sを開く</string>
+    <string name="options_for">%1$sのオプション</string>
+    <string name="paint_on_mask">マスクに描く</string>
+    <string name="palette">パレット</string>
+    <string name="palette_basics">基本</string>
+    <string name="palette_from_reference">参考画像からパレット</string>
+    <string name="palettes">パレット</string>
+    <string name="palm_rejection">パームリジェクション</string>
+    <string name="palm_rejection_desc">置いた手や、ペンが近いときの指のタッチを無視します。</string>
+    <string name="paper">用紙</string>
+    <string name="paper_color">カラー</string>
+    <string name="paper_cream">クリーム</string>
+    <string name="paper_kraft">クラフト紙</string>
+    <string name="paper_lines">罫線</string>
+    <string name="paper_lines_desc">罫線はロックされた専用レイヤーに入るので、書き出す前に非表示にできます。</string>
+    <string name="paper_texture">紙の質感</string>
+    <string name="paper_transparent">透明</string>
+    <string name="paper_watercolor">水彩紙</string>
+    <string name="paper_white">白</string>
+    <string name="pen_and_touch">ペンとタッチ</string>
+    <string name="pen_btn_hold_eraser">押しながら消す</string>
+    <string name="pen_btn_hold_eraser_desc">ボタンを押しながら描くと消しゴムになります。</string>
+    <string name="pen_btn_hold_eyedropper">押しながら色を取得</string>
+    <string name="pen_btn_hold_eyedropper_desc">ボタンを押しながらタッチすると色を取得します。</string>
+    <string name="pen_btn_none">なし</string>
+    <string name="pen_btn_none_desc">Plumeではボタンを使いません。</string>
+    <string name="pen_btn_toggle_eraser">押すと消しゴムに切替</string>
+    <string name="pen_btn_toggle_eraser_desc">1回押すと消しゴム、もう1回でブラシに戻ります。</string>
+    <string name="pen_btn_undo">押すと取り消し</string>
+    <string name="pen_btn_undo_desc">押すたびに1つ前に戻します。</string>
+    <string name="pen_button">S Penのボタン</string>
+    <string name="pen_button_note">ペンを画面に近づけた状態でクリックします。SamsungのAir commandが開く場合は、システムのS Pen設定でオフにしてください。</string>
+    <string name="pen_pressure">筆圧</string>
+    <string name="persp_one">1点</string>
+    <string name="persp_two">2点</string>
+    <string name="perspective">パース</string>
+    <string name="photo_as_both">両方</string>
+    <string name="photo_as_layer">レイヤーとして</string>
+    <string name="photo_as_reference">参照として</string>
+    <string name="photo_sets_size">キャンバスを写真のサイズに合わせました。あとから変更できます。</string>
+    <string name="pick_from_canvas">キャンバスから色を取得</string>
+    <string name="picker_square">四角</string>
+    <string name="picker_triangle">三角</string>
+    <string name="preset_a4">A4縦</string>
+    <string name="preset_a5">A5 縦</string>
+    <string name="preset_full_hd">フルHD</string>
+    <string name="preset_letter">US レター</string>
+    <string name="preset_phone_wallpaper">スマホ壁紙</string>
+    <string name="preset_small_sketch">小さなスケッチ</string>
+    <string name="preset_social_post">SNS 投稿 4:5</string>
+    <string name="preset_square">正方形</string>
+    <string name="preset_tablet_landscape">タブレット横</string>
+    <string name="preset_tablet_portrait">タブレット縦</string>
+    <string name="pressure_curve">筆圧カーブ</string>
+    <string name="pressure_curve_desc">軽め：弱い力で太くなります。強め：同じ線に強い筆圧が必要です。</string>
+    <string name="pressure_opacity">筆圧で不透明度を変える</string>
+    <string name="pressure_opacity_desc">弱く押すと薄い線になります。</string>
+    <string name="pressure_size">筆圧でサイズを変える</string>
+    <string name="pressure_size_desc">弱く押すと細い線になります。</string>
+    <string name="preview">プレビュー</string>
+    <string name="primary_color">メインカラー</string>
+    <string name="print_size">印刷サイズ: %1$s × %2$s cm（%3$s × %4$s in）、%5$d DPI</string>
+    <string name="privacy">プライバシー</string>
+    <string name="privacy_summary">Plumeはオフラインで動作します。インターネット・権限・トラッキングなし。書き出しや共有をするまで作品は端末内に残り、共有ファイルに位置情報は含まれません。</string>
+    <string msgid="5941395253238309765" name="range_end">"範囲の末尾"</string>
+    <string msgid="7097486360902471446" name="range_start">"範囲の先頭"</string>
+    <string name="recent">最近</string>
+    <string name="record_timelapse">タイムラプスを記録</string>
+    <string name="record_timelapse_desc">記録したコマ：%1$d。MP4動画として書き出せます。</string>
+    <string name="redo">やり直し</string>
+    <string name="reference">参考画像</string>
+    <string name="reference_desc">参考画像。ピンチでズーム、ダブルタップで全体表示。スポイト選択中はタップで色を取得。</string>
+    <string name="reference_float">フローティング表示</string>
+    <string name="reference_hide">参考画像を隠す</string>
+    <string name="reference_minimize">最小化</string>
+    <string name="reference_opacity">参照の不透明度</string>
+    <string name="reference_palette_name">参考画像から</string>
+    <string name="reference_resize">ウィンドウサイズを変更</string>
+    <string name="reference_restore">参考ウィンドウを表示</string>
+    <string name="reference_split">画面分割</string>
+    <string name="remove_color">#%1$sを削除</string>
+    <string name="remove_from_folder">フォルダから出す</string>
+    <string name="remove_photo">写真を外す</string>
+    <string name="rename">名前を変更</string>
+    <string name="rename_artwork">作品名を変更</string>
+    <string name="rename_folder">フォルダ名を変更</string>
+    <string name="rename_layer">レイヤー名を変更</string>
+    <string name="rename_palette">パレット名を変更</string>
+    <string name="replace_reference">別の画像を選ぶ</string>
+    <string name="reset">リセット</string>
+    <string name="reset_builtin_brushes">標準ブラシを復元</string>
+    <string name="reset_to_default">初期設定に戻す</string>
+    <string name="resize_image">画像サイズ</string>
+    <string name="resolution">解像度</string>
+    <string name="rotate_90">90°回転</string>
+    <string name="rotate_left">左に回転</string>
+    <string name="rotate_right">右に回転</string>
+    <string name="ruler">定規</string>
+    <string name="ruler_line">直線</string>
+    <string name="ruler_parallel">平行線</string>
+    <string name="ruler_perspective">パース</string>
+    <string name="sample_all_layers">全レイヤーを参照</string>
+    <string name="saturation">彩度</string>
+    <string name="save">保存</string>
+    <string name="save_as_my_size">マイサイズとして保存</string>
+    <string name="save_to_gallery">ギャラリーに保存</string>
+    <string name="scatter">散布</string>
+    <string name="search_brushes">ブラシを検索</string>
+    <string msgid="6264217191555673260" name="search_menu_title">"検索"</string>
+    <string name="season_auto">地域に合わせる</string>
+    <string name="season_auto_desc">今日の日付とタイムゾーンから、お住まいの地域の季節を表示します。位置情報は使いません。赤道付近では既定のままです。</string>
+    <string name="season_autumn">いつも秋</string>
+    <string name="season_fixed">春の昼、夏の夜</string>
+    <string name="season_fixed_desc">既定: ライトモードは春の午後、ダークモードは暖かい夏の夜。</string>
+    <string name="season_spring">いつも春</string>
+    <string name="season_summer">いつも夏</string>
+    <string name="season_winter">いつも冬</string>
+    <string name="secondary_color">サブカラー</string>
+    <string name="section_layers_recording">レイヤーと録画</string>
+    <string name="section_print_color">印刷と色</string>
+    <string name="sel_add">追加</string>
+    <string name="sel_new">新規</string>
+    <string name="sel_subtract">削除</string>
+    <string name="select_all">すべて選択</string>
+    <string name="select_folder_layers">このフォルダーのレイヤーを選択</string>
+    <string name="select_layers">レイヤーを選択</string>
+    <string name="select_none">選択を解除</string>
+    <string msgid="6043586758067023" name="selected">"選択済み"</string>
+    <string name="settings">設定</string>
+    <string name="shape_circle">円</string>
+    <string name="shape_ellipse">楕円</string>
+    <string name="shape_line">直線</string>
+    <string name="share">共有</string>
+    <string name="share_format_note">JPGは軽くSNSで速く表示され、PNGは細部まで保持します。</string>
+    <string name="share_image">画像</string>
+    <string name="share_privacy_note">共有されるのはこのファイルだけです。位置情報などの隠しデータは含まれません。</string>
+    <string name="share_to_social">SNSで共有</string>
+    <string name="share_video">タイムラプス動画</string>
+    <string name="share_video_note">この作品の制作過程の早送り動画（MP4）を共有します。</string>
+    <string name="show">表示</string>
+    <string name="show_gesture_tips">ジェスチャーのヒントを再表示</string>
+    <string name="show_named">%1$sを表示</string>
+    <string name="sign_image">サインを入れる</string>
+    <string name="sign_image_desc">保存・共有の前に位置を選べます</string>
+    <string name="signature">サイン</string>
+    <string name="signature_change">変更</string>
+    <string name="signature_choose">画像を選ぶ</string>
+    <string name="signature_clear_light">明るい背景を消す</string>
+    <string name="signature_clear_light_desc">紙に書いたサインの写真用：画像を選ぶときに紙の部分を透明にします。</string>
+    <string name="signature_desc">書き出す画像に入れるサインのPNG。書き出すまでPlumeの中だけに保存されます。</string>
+    <string name="signature_draw">サインを書く</string>
+    <string name="signature_draw_desc">ペンか指でサインしてください。背景は透明のままです。</string>
+    <string name="signature_draw_title">ここにサイン</string>
+    <string name="signature_none">サインはまだありません</string>
+    <string name="signature_place">サインを配置</string>
+    <string name="signature_place_desc">ドラッグで移動、ピンチで大きさを変更</string>
+    <string name="signature_remove">削除</string>
+    <string name="signature_size">大きさ</string>
+    <string name="signature_thickness">太さ</string>
+    <string name="size_limits">幅と高さは16〜%1$d pxにしてください。</string>
+    <string name="smooth_edges">なめらかな輪郭</string>
+    <string name="smooth_edges_desc">ドット絵ではオフにします。</string>
+    <string name="smudge_mode">指先</string>
+    <string name="snap_15">15°ごとにスナップ</string>
+    <string name="spacing">間隔</string>
+    <string name="square_cells">マス目を正方形に</string>
+    <string name="stabilizer">手ブレ補正</string>
+    <string name="start_custom">カスタム</string>
+    <string name="start_from_photo">写真から始める</string>
+    <string name="start_one">1 レイヤー</string>
+    <string name="start_sketch_ink_color">下描き・ペン入れ・彩色</string>
+    <string name="starting_layers">最初のレイヤー</string>
+    <string name="state_clipped">クリッピング</string>
+    <string name="state_editing">編集中</string>
+    <string msgid="4139871816613051306" name="state_empty">"なし"</string>
+    <string name="state_hidden">非表示</string>
+    <string name="state_locked">ロック中</string>
+    <string name="state_off">オフ</string>
+    <string name="state_on">オン</string>
+    <string msgid="6277540029070332960" name="status_bar_notification_info_overflow">"999+"</string>
+    <string name="strength">強さ</string>
+    <string name="stroke">ストローク</string>
+    <string name="studio_brushes">絵の具と筆：ブラシ作業台を開く</string>
+    <string name="studio_crate">木箱：すべての作品のギャラリー</string>
+    <string name="studio_easel">イーゼル：最新の作品を続ける</string>
+    <string name="studio_hints">アトリエのラベル</string>
+    <string name="studio_hints_desc">タップできる物に、何が開くかを示す小さなラベル</string>
+    <string name="studio_table">テーブル：新しいキャンバス</string>
+    <string name="studio_wall">作品の壁：ギャラリーを開く</string>
+    <string name="stylus_only">S Penのみ</string>
+    <string name="stylus_only_desc">ペンだけで描画。指は移動・ズーム・ボタン操作に使います。</string>
+    <string name="swap_colors">メインとサブを入れ替え</string>
+    <string name="swap_orientation">縦横を入れ替え</string>
+    <string msgid="2561197295334830845" name="switch_role">"切り替える"</string>
+    <string name="sym_four_way">4方向</string>
+    <string name="sym_left_right">左右</string>
+    <string name="sym_radial">放射</string>
+    <string name="sym_top_bottom">上下</string>
+    <string name="symmetry">対称</string>
+    <string name="symmetry_and_rulers">対称と定規</string>
+    <string name="system_default">システムの言語</string>
+    <string msgid="1672349317127674378" name="tab">"タブ"</string>
+    <string name="take_down_from_atelier">アトリエから外す</string>
+    <string msgid="5946805113151406391" name="template_percent">"<ns1:g id="PERCENTAGE">%1$d</ns1:g>パーセント。"</string>
+    <string name="text">テキスト</string>
+    <string name="text_note">テキストは新規レイヤーに入り、移動・拡大縮小・回転できます。</string>
+    <string name="text_size">サイズ</string>
+    <string name="texture_canvas">麻キャンバス</string>
+    <string name="texture_cold_press">水彩紙（中目）</string>
+    <string name="texture_fine">細目</string>
+    <string name="texture_kraft">クラフト紙</string>
+    <string name="texture_none">なし</string>
+    <string name="texture_over_drawing">描画の上にも質感</string>
+    <string name="texture_over_drawing_desc">上にロックされたレイヤーを追加し、本物の紙のように絵の具越しに質感が見えます。</string>
+    <string name="thinnest">最小の太さ</string>
+    <string name="timelapse">タイムラプス</string>
+    <string name="timelapse_default">新しい作品でタイムラプスを記録</string>
+    <string name="timelapse_default_desc">新しいキャンバス作成時の初期設定です。作品ごとに変更できます。</string>
+    <string name="timelapse_this">この作品のタイムラプスを記録</string>
+    <string name="tip_grain">粒状</string>
+    <string name="tip_hold_pick">押したまま止めると色を取得します。</string>
+    <string name="tip_hold_shape">線の終わりで止めると直線・円・楕円になります。</string>
+    <string name="tip_pinch">2本指でピンチしてズーム・回転します。</string>
+    <string name="tip_round">丸</string>
+    <string name="tip_shape">先端の形</string>
+    <string name="tip_square">四角</string>
+    <string name="tip_tap_outside">パネルの外をタップすると閉じます。</string>
+    <string name="tip_three_finger">3本指タップでやり直し。</string>
+    <string name="tip_two_finger">2本指タップで取り消し。</string>
+    <string name="tolerance">許容値</string>
+    <string name="tolerance_value">許容値 %1$d パーセント</string>
+    <string name="tool_brush">ブラシ</string>
+    <string name="tool_brush_hint">現在のブラシで描く</string>
+    <string name="tool_eraser">消しゴム</string>
+    <string name="tool_eraser_hint">ピクセルやストローク全体を消す</string>
+    <string name="tool_eyedropper">スポイト</string>
+    <string name="tool_eyedropper_hint">キャンバスから色を取る</string>
+    <string name="tool_fill">塗りつぶし</string>
+    <string name="tool_fill_hint">範囲を色で塗りつぶす</string>
+    <string name="tool_gradient">グラデーション</string>
+    <string name="tool_gradient_hint">ドラッグでグラデーションを置き、両端を調整</string>
+    <string name="tool_lasso">なげなわ</string>
+    <string name="tool_lasso_hint">囲んで範囲を選択</string>
+    <string name="tool_smudge">指先・ぼかし</string>
+    <string name="tool_smudge_hint">色をなじませ、ぼかす</string>
+    <string name="tool_text">テキスト</string>
+    <string name="tool_text_hint">文字を追加</string>
+    <string name="tool_transform">変形</string>
+    <string name="tool_transform_hint">移動・拡大縮小・回転・遠近・メッシュ変形</string>
+    <string name="tool_wand">自動選択</string>
+    <string name="tool_wand_hint">似た色の範囲を選択</string>
+    <string msgid="3765533235322692011" name="tooltip_description">"ツールチップ"</string>
+    <string msgid="3124740595719787496" name="tooltip_label">"ツールチップを表示"</string>
+    <string name="trace_fill">キャンバスを埋める</string>
+    <string name="trace_fit">全体を収める</string>
+    <string name="transform_distort">遠近</string>
+    <string name="transform_distort_hint">四隅を個別に動かして遠近をつける</string>
+    <string name="transform_free">自由変形</string>
+    <string name="transform_free_hint">移動・拡大縮小・回転</string>
+    <string name="transform_mesh">メッシュ</string>
+    <string name="transform_mesh_hint">グリッドの点を動かして画像を曲げる</string>
+    <string name="try_pad_desc">試し描きエリア：ここでブラシを試せます</string>
+    <string name="turn_off">オフにする</string>
+    <string name="type_value">値を入力</string>
+    <string name="undo">取り消し</string>
+    <string name="ungroup">グループ解除（レイヤーは残す）</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_in">in</string>
+    <string name="unit_mm">mm</string>
+    <string name="unit_px">px</string>
+    <string name="unlock_named">%1$sのロックを解除</string>
+    <string name="untitled">無題</string>
+    <string name="use_mask">マスクを使う</string>
+    <string name="use_mask_desc">オフにするとレイヤー全体を表示し、マスクは残ります。</string>
+    <string name="width">幅</string>
+    <string name="window_garden">窓: 庭をのぞく</string>
+    <string name="works_count">作品数：%1$d</string>
+</resources>

@@ -19,6 +19,12 @@ From v0.2.0 on, the **Build APK** workflow attaches the APK by itself when a rel
 
 ## Release notes
 
+### v0.9.1
+
+**Fixed**
+- The Blur mode of the smudge tool now gives a smooth, soft blur. Before, it looked blocky and barely changed opaque paint.
+- Blur now follows the Strength slider and the soft brush edge, and it respects selections and locked transparency.
+
 ### v0.9.0
 
 **New**
