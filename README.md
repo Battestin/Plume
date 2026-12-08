@@ -83,3 +83,11 @@ app/src/main/java/app/plume/draw/
 
 - The layers are composited on the GPU (OpenGL ES 3.0); brush strokes are still drawn by the CPU, into the stroke's small area only. Next step: strokes on the GPU too. Wide-color (Display P3) artworks are still composited on the CPU.
 - Not yet built: custom brush import, animation, and backup to a folder of your choice (Drive, OneDrive…) without internet access.
+
+## License
+
+Copyright (C) 2026 Bruno Battestin
+
+Plume is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Plume is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the [LICENSE](LICENSE) file for the full text.
