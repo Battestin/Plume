@@ -1,8 +1,14 @@
+**English** · [Português (Brasil)](README.pt-BR.md)
+
 # Plume — drawing app for Android (v0.9.1)
 
 Plume is a native Android drawing app written in Kotlin and Jetpack Compose. "Plume" is a working name; rename it in `settings.gradle.kts`, `app/build.gradle.kts` (`applicationId`) and `res/values/strings.xml`.
 
 Requirements: Android 10 (API 29) or newer. Built for tablets with a stylus; works on phones.
+
+## Download
+
+Get the latest `plume-vX.Y.Z.apk` from [Releases](https://github.com/Battestin/Plume/releases/latest), under **Assets**, and open it on the tablet or phone (allow installs from unknown sources when asked). New versions install over the old one and keep your artworks.
 
 ## Build and install
 
@@ -14,8 +20,6 @@ Requirements: Android 10 (API 29) or newer. Built for tablets with a stylus; wor
 ### Build on GitHub (no Android Studio needed)
 
 Push this folder to a GitHub repository. The workflow in `.github/workflows/build.yml` builds the APK on every push. Open the repository's **Actions** tab, pick the latest run, and download **plume-debug-apk** under Artifacts. Unzip it and install `app-debug.apk` on the tablet (allow installs from unknown sources when asked). You can also start a build by hand with **Run workflow**.
-
-This code has not been compiled yet. If the first build shows errors, copy the messages from the **Build** panel and send them back for fixes.
 
 ## Features
 
@@ -83,6 +87,11 @@ app/src/main/java/app/plume/draw/
 
 - The layers are composited on the GPU (OpenGL ES 3.0); brush strokes are still drawn by the CPU, into the stroke's small area only. Next step: strokes on the GPU too. Wide-color (Display P3) artworks are still composited on the CPU.
 - Not yet built: custom brush import, animation, and backup to a folder of your choice (Drive, OneDrive…) without internet access.
+
+## More documentation
+
+- [Security and privacy](SECURITY.md)
+- [Releasing and release notes](RELEASING.md)
 
 ## License
 

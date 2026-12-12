@@ -1,3 +1,5 @@
+**English** · [Português (Brasil)](SECURITY.pt-BR.md)
+
 # Security and privacy
 
 Plume is built so that the artwork stays with the artist.

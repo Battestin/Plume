@@ -1,3 +1,5 @@
+**English** · [Português (Brasil)](RELEASING.pt-BR.md)
+
 # Releasing Plume
 
 Each release is a Git tag (`v0.1.0`, `v0.2.0`, …) with an APK attached.

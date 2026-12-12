@@ -7,7 +7,7 @@ This file is everything a new Claude Code session needs to keep working on Plume
 ## 1. Who you are working with
 
 - **Owner:** Bruno Battestin (GitHub `Battestin`). He lives in São Paulo, Brazil.
-- **Language:** always talk to Bruno in **Brazilian Portuguese**. Everything inside the project is **English**: code, identifiers, UI text, comments, commit messages, README, release notes.
+- **Language:** always talk to Bruno in **Brazilian Portuguese**. Everything inside the project is **English**: code, identifiers, UI text, comments, commit messages. **Exception:** the public docs exist in both languages (see rule 1 in §2).
 - **Experience:** he is new to GitHub and new to Claude Code.
   - Until now he uploaded files by hand on github.com (Add file › Upload files) and published releases in the browser.
   - Explain git and GitHub steps plainly. Never assume he knows a command.
@@ -24,6 +24,9 @@ This file is everything a new Claude Code session needs to keep working on Plume
 ## 2. Bruno's rules (non-negotiable)
 
 1. **English in the project, Portuguese in chat.**
+   - The public docs come in pairs, English first: `README.md` / `README.pt-BR.md`, `SECURITY.md` / `SECURITY.pt-BR.md`, `RELEASING.md` / `RELEASING.pt-BR.md`. Always change both files of a pair together, and keep the language links on their first line.
+   - In the Portuguese docs, name menus and tools exactly as in `res/values-pt-rBR/strings.xml`.
+   - `LICENSE` stays in English (only the original GPL text is legally valid), and so does this file.
 2. **No accessibility soft-locks, ever.**
    - Every screen and panel closes with Back **and** a visible button.
    - Every gesture has a button alternative.
@@ -51,8 +54,8 @@ This file is everything a new Claude Code session needs to keep working on Plume
    - Give a short browser step-by-step for GitHub (which files to drag, which button to click), or the exact git commands if he works from the terminal.
 7. **One big feature per version.** For every version:
    - bump `versionCode` and `versionName` in `app/build.gradle.kts`;
-   - update `README.md` (title version, features table, code map, known limits);
-   - add the notes at the top of the release notes in `RELEASING.md`;
+   - update `README.md` and `README.pt-BR.md` (title version, features table, code map, known limits);
+   - add the notes at the top of the release notes in `RELEASING.md` and `RELEASING.pt-BR.md`;
    - update this file's status.
 8. **Signing:** do NOT set up a signed release build. Remind Bruno only when he talks about publishing on Google Play (SECURITY.md has the note).
 9. Commit and push only when Bruno asks. Never commit secrets.
